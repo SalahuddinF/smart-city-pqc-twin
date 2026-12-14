@@ -31,15 +31,24 @@ Model error on post-quantum stages is −1 to −2.5% for TLS and −4 to −5% 
 
 ## Run it on Windows
 
+**Requirements:** Windows 10/11 (64-bit), 8 GB RAM or more, hardware virtualization enabled in BIOS/UEFI (check Task Manager → Performance → CPU → "Virtualization: Enabled"), and an internet connection for the first build.
+
 1. Clone or download this repository.
-2. Install **Docker Desktop** (https://www.docker.com/products/docker-desktop/) with the default WSL 2 backend, then start it.
-3. Open **PowerShell** in the `testbed` folder (in Explorer: Shift + right-click → "Open PowerShell window here") and run:
+2. Install or update **WSL 2**: open PowerShell **as Administrator** (right-click Start → Terminal (Admin)) and run:
+   ```
+   wsl --install
+   ```
+   If WSL is already installed, run `wsl --update` instead. Restart the PC if asked.
+3. Install **Docker Desktop** (https://www.docker.com/products/docker-desktop/), keep the default WSL 2 backend, then start it. Wait until it shows "Engine running".
+4. Open **PowerShell** in the `testbed` folder (in Explorer: right-click inside the folder → "Open in Terminal" on Windows 11, or Shift + right-click → "Open PowerShell window here" on Windows 10) and run:
    ```
    docker compose up --build
    ```
-   The first build downloads Debian 13 and compiles strongSwan 6.2 from source, so it takes about 5–10 minutes. Leave this window open.
-4. Double-click `smart-city-pqc-digital-twin.html` and click **○ Connect real testbed** (top right). The button should read **● Live: 16/16 devices**.
-5. Pick stage **④ Fully post-quantum** and open the **Live** tab. After a few seconds each link shows *Model N B · Real N B · model ±x%*.
+   The first build downloads Debian 13 and compiles strongSwan 6.2 from source, so it takes about 5–10 minutes. Leave this window open. Later starts only need `docker compose up`.
+5. Open `smart-city-pqc-digital-twin.html` in **Chrome or Edge** and click **○ Connect real testbed** (top right). The button should read **● Live: 16/16 devices**. (Brave's Shields can block the page from reaching the testbed on `localhost`.)
+6. Pick stage **④ Fully post-quantum** and open the **Live** tab. After a few seconds each link shows *Model N B · Real N B · model ±x%*.
+
+On **macOS or Linux** skip step 2: install Docker Desktop (Mac) or Docker Engine with the Compose plugin (Linux), then follow steps 4–6.
 
 To stop everything, press Ctrl + C in PowerShell, then run `docker compose down`.
 
@@ -63,7 +72,7 @@ To stop everything, press Ctrl + C in PowerShell, then run `docker compose down`
 - **Stage ③ on TLS links** runs in the model only, because OpenSSL 3.5 can't make composite certificates. Stage ③ on **VPN links runs for real**, because strongSwan 6.2 supports RFC 10073.
 - **Not mirrored in containers:** the DTLS, LoRaWAN, V2X and City PKI links, which stay model-only.
 
-### TLS pre-check results (run before delivery: same code, OpenSSL 3.5 library, agents on one Linux host)
+### TLS pre-check (same code, OpenSSL 3.5 library, agents on one Linux host, before the Windows Docker run)
 
 The VPN links were first measured on the Windows testbed run; see Results above.
 
@@ -79,12 +88,14 @@ On classical links the per-certificate overhead (names, extensions) is a large s
 
 ## Troubleshooting
 
-- **"No bridge at http://localhost:8765"**: Docker is not running yet, or `docker compose up` is still building.
+- **Docker Desktop says WSL is missing or outdated**: run `wsl --install` (or `wsl --update`) in an administrator PowerShell, restart, and start Docker Desktop again.
+- **Docker Desktop says virtualization is disabled**: turn on Intel VT-x / AMD SVM in the BIOS/UEFI settings.
+- **"No bridge at http://localhost:8765"**: Docker is not running yet, `docker compose up` is still building, or the browser is blocking `localhost` (use Chrome or Edge).
 - **Live tab says "tc … link shaping off"**: your WSL 2 kernel has no netem. Handshakes still run, just without added delay or loss.
 - **Port 8765 is already used**: change `"8765:8765"` in `docker-compose.yml` to, for example, `"8865:8765"`, and use `http://localhost:8865` in the Live tab.
 - **Check the OpenSSL version**: `docker compose exec cld-1 openssl version` should print 3.5.x.
 - **Check strongSwan**: `docker compose exec rtr-1 swanctl --version` should print 6.2.0.
-- **VPN links show an error**: run `docker compose exec edg-1 tail -n 60 /var/log/charon-twin.log` and send the output.
+- **VPN links show an error**: run `docker compose exec edg-1 tail -n 60 /var/log/charon-twin.log` to see strongSwan's reason.
 - **"No such image pqc-twin-node"**: run `docker compose build bridge`, then `docker compose up`.
 - **Build fails while downloading strongSwan**: check your internet connection and run the build again. The source comes from download.strongswan.org.
 
