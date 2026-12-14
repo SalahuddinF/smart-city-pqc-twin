@@ -1,0 +1,113 @@
+# PQC smart-city testbed — the real (physical) side of the digital twin.
+# Start:  docker compose up --build      Stop: docker compose down
+# The image is built once (by the bridge service) and reused by every node.
+x-node: &node
+  image: pqc-twin-node
+  pull_policy: never
+  command: ["python3", "-u", "agent.py"]
+  cap_add: [NET_ADMIN]   # netem link shaping + IPsec (VPN) kernel state
+  depends_on: [bridge]
+  restart: unless-stopped
+services:
+  bridge:
+    build: .
+    image: pqc-twin-node
+    command: ["python3", "-u", "bridge.py"]
+    ports: ["8765:8765"]
+    hostname: bridge
+  cld-1:
+    <<: *node
+    hostname: cld-1
+    environment:
+      NODE_ID: CLD-1
+      BRIDGE_URL: http://bridge:8765
+  cld-2:
+    <<: *node
+    hostname: cld-2
+    environment:
+      NODE_ID: CLD-2
+      BRIDGE_URL: http://bridge:8765
+  rtr-1:
+    <<: *node
+    hostname: rtr-1
+    environment:
+      NODE_ID: RTR-1
+      BRIDGE_URL: http://bridge:8765
+  rtr-2:
+    <<: *node
+    hostname: rtr-2
+    environment:
+      NODE_ID: RTR-2
+      BRIDGE_URL: http://bridge:8765
+  edg-1:
+    <<: *node
+    hostname: edg-1
+    environment:
+      NODE_ID: EDG-1
+      BRIDGE_URL: http://bridge:8765
+  edg-2:
+    <<: *node
+    hostname: edg-2
+    environment:
+      NODE_ID: EDG-2
+      BRIDGE_URL: http://bridge:8765
+  edg-3:
+    <<: *node
+    hostname: edg-3
+    environment:
+      NODE_ID: EDG-3
+      BRIDGE_URL: http://bridge:8765
+  edg-4:
+    <<: *node
+    hostname: edg-4
+    environment:
+      NODE_ID: EDG-4
+      BRIDGE_URL: http://bridge:8765
+  edg-5:
+    <<: *node
+    hostname: edg-5
+    environment:
+      NODE_ID: EDG-5
+      BRIDGE_URL: http://bridge:8765
+  acc-1:
+    <<: *node
+    hostname: acc-1
+    environment:
+      NODE_ID: ACC-1
+      BRIDGE_URL: http://bridge:8765
+  acc-3:
+    <<: *node
+    hostname: acc-3
+    environment:
+      NODE_ID: ACC-3
+      BRIDGE_URL: http://bridge:8765
+  iot-01:
+    <<: *node
+    hostname: iot-01
+    environment:
+      NODE_ID: IOT-01
+      BRIDGE_URL: http://bridge:8765
+  iot-04:
+    <<: *node
+    hostname: iot-04
+    environment:
+      NODE_ID: IOT-04
+      BRIDGE_URL: http://bridge:8765
+  iot-05:
+    <<: *node
+    hostname: iot-05
+    environment:
+      NODE_ID: IOT-05
+      BRIDGE_URL: http://bridge:8765
+  iot-06:
+    <<: *node
+    hostname: iot-06
+    environment:
+      NODE_ID: IOT-06
+      BRIDGE_URL: http://bridge:8765
+  iot-07:
+    <<: *node
+    hostname: iot-07
+    environment:
+      NODE_ID: IOT-07
+      BRIDGE_URL: http://bridge:8765

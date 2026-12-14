@@ -1,0 +1,1675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart-City PQC Digital Twin</title>
+<style>
+  :root{
+    --bg:#0a0f1c; --panel:#111827; --panel2:#0f172a; --card:#162033; --bd:#243045;
+    --t0:#f8fafc; --t1:#cbd5e1; --t2:#8b98ad;
+    --safe:#10b981; --part:#2dd4bf; --risk:#f59e0b; --fail:#f43f5e; --na:#94a3b8; --off:#64748b; --acc:#38bdf8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:"Segoe UI",Inter,system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--t0);font-size:14px;display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased}
+  button,select,input{font:inherit}
+  code{font-family:ui-monospace,Consolas,monospace;font-size:.9em;color:#e2e8f0;background:#0b1222;padding:1px 5px;border-radius:4px}
+  a{color:#7dd3fc}
+
+  /* ---------- top bar ---------- */
+  .top{display:flex;align-items:center;gap:20px;padding:14px 22px;background:var(--panel);border-bottom:1px solid var(--bd)}
+  .brand h1{font-size:20px;font-weight:700;letter-spacing:-.01em}
+  .brand p{font-size:13px;color:var(--t2);margin-top:2px}
+  .tools{margin-left:auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .field{display:flex;flex-direction:column;gap:3px}
+  .field label{font-size:11px;color:var(--t2);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+  select{background:var(--panel2);border:1px solid var(--bd);color:var(--t0);padding:7px 10px;border-radius:8px;font-size:13px}
+  .range{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px}
+  input[type=range]{width:120px;accent-color:var(--fail)}
+  .btn{background:var(--card);border:1px solid var(--bd);color:var(--t0);padding:8px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;align-self:flex-end}
+  .btn:hover{border-color:#3b4a63;background:#1c2840}
+  .btn.danger{background:rgba(244,63,94,.15);border-color:rgba(244,63,94,.55);color:#fecdd3}
+
+  /* ---------- mode stepper ---------- */
+  .modes{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:14px 22px;background:var(--panel2);border-bottom:1px solid var(--bd)}
+  .mode{background:var(--card);border:2px solid transparent;border-radius:12px;padding:12px 14px;cursor:pointer;text-align:left;color:var(--t0);display:flex;gap:12px;align-items:flex-start;transition:border-color .15s,transform .15s}
+  .mode:hover{border-color:#334155}
+  .mode .num{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px;background:#0b1222;color:var(--t1)}
+  .mode .tt{font-weight:700;font-size:15px}
+  .mode .dd{font-size:12.5px;color:var(--t2);margin-top:3px;line-height:1.35}
+  .mode.on{border-color:var(--mc);background:linear-gradient(180deg,color-mix(in srgb,var(--mc) 14%,var(--card)),var(--card))}
+  .mode.on .num{background:var(--mc);color:#0b1222}
+
+  /* ---------- main ---------- */
+  .main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 520px;min-height:0}
+  .mapwrap{position:relative;min-height:0;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 40%,#111a2e 0%,#0a0f1c 75%);border-right:1px solid var(--bd)}
+  #map{display:block;width:100%;min-width:1000px;height:auto;aspect-ratio:1600/880}
+  .mapscroll{flex:1;min-height:0;overflow:auto;scrollbar-color:#475569 #0b1222}
+  .mapscroll::-webkit-scrollbar{width:12px;height:12px}.mapscroll::-webkit-scrollbar-thumb{background:#475569;border-radius:6px;border:3px solid #0b1222}.mapscroll::-webkit-scrollbar-track{background:#0b1222}
+  .mapfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 16px;border-top:1px solid var(--bd);background:rgba(15,23,42,.95)}
+  .legend{display:flex;flex-wrap:wrap;gap:16px;background:rgba(15,23,42,.92);border:1px solid var(--bd);border-radius:10px;padding:9px 14px;font-size:13px;color:var(--t1)}
+  .legend span{display:flex;align-items:center;gap:7px}
+  .legend i{width:22px;height:5px;border-radius:3px;display:inline-block}
+  .hint{font-size:12.5px;color:var(--t2);background:rgba(15,23,42,.85);border:1px solid var(--bd);border-radius:10px;padding:8px 12px}
+  .tip{position:absolute;pointer-events:none;background:#0b1222;border:1px solid #334155;border-radius:10px;padding:10px 12px;font-size:13px;color:var(--t1);z-index:5;max-width:320px;display:none;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+  .tip b{color:var(--t0)}
+
+  svg text{font-family:"Segoe UI",Inter,system-ui,sans-serif}
+  .n-label{font-size:15px;font-weight:700;fill:#f1f5f9;paint-order:stroke;stroke:#0a0f1c;stroke-width:5px;stroke-linejoin:round}
+  .n-sub{font-size:12.5px;fill:#94a3b8;paint-order:stroke;stroke:#0a0f1c;stroke-width:4px;stroke-linejoin:round}
+  .tier{font-size:13px;font-weight:700;fill:#64748b;letter-spacing:.08em}
+  .lk{fill:none;stroke-linecap:round;transition:opacity .2s}
+  .lk-hit{fill:none;stroke:transparent;stroke-width:18;cursor:pointer}
+  .nd{cursor:pointer}
+  .dim{opacity:.18}
+
+  /* ---------- side panel ---------- */
+  .side{background:var(--panel);display:flex;flex-direction:column;min-height:0}
+  .tabs{display:flex;border-bottom:1px solid var(--bd);padding:0 8px}
+  .tabs button{flex:1;background:none;border:none;color:var(--t2);padding:13px 2px;font-size:12.5px;font-weight:600;cursor:pointer;border-bottom:3px solid transparent}
+  .btn.live-on{border-color:#22c55e;color:#86efac}.btn.live-connecting{color:#fde68a}.btn.live-lost{border-color:#f43f5e;color:#fda4af}
+  .mode .alg{display:block;margin-top:6px;font:600 12px/1.45 ui-monospace,Consolas,monospace;color:#e2e8f0}.mode .alg i{color:#94a3b8;font-style:normal}
+  .tabs button.on{color:var(--t0);border-bottom-color:var(--acc)}
+  .pane{flex:1;overflow-y:auto;padding:18px 20px;min-height:0}
+  .pane h2{font-size:18px;font-weight:700;margin-bottom:6px;line-height:1.3}
+  .pane h3{font-size:12px;color:var(--t2);text-transform:uppercase;letter-spacing:.07em;margin:20px 0 8px;font-weight:700}
+  .pane p{color:var(--t1);line-height:1.55}
+  .lead{font-size:15.5px;color:var(--t0)!important;line-height:1.5!important}
+  .bar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:12px 0 8px;background:#0b1222}
+  .bar div{height:100%}
+  .bar-key{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--t1)}
+  .bar-key span{display:flex;align-items:center;gap:6px}
+  .sq{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .metric{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px 14px;border-left:4px solid var(--mcol)}
+  .metric .ml{font-size:12px;color:var(--t2);font-weight:600}
+  .metric .mv{font-size:22px;font-weight:800;margin-top:3px;color:var(--mcol)}
+  .metric .ms{font-size:12px;color:var(--t2);margin-top:2px;line-height:1.35}
+  .issue{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:11px 13px;margin-bottom:8px;cursor:pointer}
+  .issue:hover{border-color:#3b4a63}
+  .issue .ic{flex:none;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-weight:800;font-size:14px}
+  .issue b{display:block;font-size:14px;margin-bottom:2px}
+  .issue small{color:var(--t2);font-size:12.5px;line-height:1.4;display:block}
+  .tries{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .try{background:var(--panel2);border:1px dashed #334155;border-radius:10px;padding:10px 12px;color:var(--t1);text-align:left;cursor:pointer;font-size:13px;line-height:1.35}
+  .try:hover{border-color:var(--acc);color:var(--t0)}
+  .alert{background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.45);border-radius:10px;padding:11px 13px;color:#fecdd3;line-height:1.5;margin-bottom:12px}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px}
+  .row{display:flex;gap:12px;align-items:center;padding:11px 12px;border-radius:10px;cursor:pointer;border:1px solid transparent}
+  .row:hover{background:var(--card);border-color:var(--bd)}
+  .row.sel{background:var(--card);border-color:var(--acc)}
+  .row .stripe{width:5px;align-self:stretch;border-radius:3px;flex:none}
+  .row .rm{flex:1;min-width:0}
+  .row .rt{font-weight:600;font-size:14px}
+  .row .rs{font-size:12.5px;color:var(--t2);margin-top:2px}
+  .row .rr{text-align:right;font-size:13px;font-weight:700;white-space:nowrap}
+  .row .rr small{display:block;font-weight:500;color:var(--t2);font-size:12px}
+  .search{display:flex;gap:8px;margin-bottom:10px}
+  .search input{flex:1;background:var(--panel2);border:1px solid var(--bd);color:var(--t0);padding:9px 12px;border-radius:8px}
+  .specs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .spec{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px}
+  .spec span{display:block;font-size:11px;color:var(--t2);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+  .spec b{display:block;font-size:13.5px;font-weight:600;margin-top:3px;line-height:1.4}
+  .spec.wide{grid-column:1/-1}
+  .kv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .kv div{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px}
+  .kv span{display:block;font-size:12px;color:var(--t2)}
+  .kv b{font-size:18px}
+  details{background:var(--panel2);border:1px solid var(--bd);border-radius:10px;padding:10px 14px;margin-top:14px}
+  details summary{cursor:pointer;font-weight:700;color:var(--t1)}
+  details li,details p{font-size:13px;color:var(--t1);line-height:1.55;margin-top:6px}
+  details ul{padding-left:18px}
+  .tag{display:inline-block;font-size:12px;padding:3px 8px;border-radius:6px;margin:4px 4px 0 0;background:rgba(148,163,184,.12);color:#e2e8f0}
+  .tag.w{background:rgba(245,158,11,.15);color:#fcd34d}.tag.c{background:rgba(244,63,94,.16);color:#fda4af}
+  .src{font-size:11px;color:#7dd3fc;cursor:pointer;vertical-align:super}
+  .ok{color:var(--safe);font-weight:700}.warn{color:var(--risk);font-weight:700}.crit{color:var(--fail);font-weight:700}.mut{color:var(--t2)}
+  .pill{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--bd);vertical-align:top}
+  th{color:var(--t2);font-weight:600}
+  .gl dt{font-weight:700;margin-top:12px}.gl dd{color:var(--t1);line-height:1.5;margin-top:2px}
+  .steps li{margin:6px 0 6px 18px;color:var(--t1);line-height:1.5}
+  .srcs li{margin:5px 0 5px 18px;font-size:12.5px;line-height:1.45;color:var(--t1)}
+  .sel-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+  .tierhead{font-size:12px;color:var(--t2);text-transform:uppercase;letter-spacing:.07em;font-weight:700;margin:16px 0 6px}
+  .dev{display:flex;gap:12px;padding:11px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--card);margin-bottom:8px;cursor:pointer}
+  .dev:hover{border-color:#3b4a63}
+  .dev .em{font-size:24px;line-height:1}
+  .dev b{font-size:14px}
+  .dev .mut{font-size:12.5px}
+  .dev ul{list-style:none;margin-top:5px;font-size:12.5px;color:var(--t1);line-height:1.5}
+  .pv{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;margin:0 3px;vertical-align:middle;letter-spacing:.02em}
+  .pv-M{background:rgba(16,185,129,.18);color:#6ee7b7}.pv-S{background:rgba(56,189,248,.18);color:#7dd3fc}.pv-D{background:rgba(129,140,248,.2);color:#c7d2fe}
+  .pv-P{background:rgba(245,158,11,.18);color:#fcd34d}.pv-I{background:rgba(244,114,182,.18);color:#f9a8d4}
+  .inp{width:80px;background:var(--panel2);border:1px solid var(--bd);color:var(--t0);padding:5px 8px;border-radius:6px}
+  .tog{display:flex;align-items:center;gap:8px;margin:6px 0;color:var(--t1);flex-wrap:wrap}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center}
+  .note{font-size:12.5px;color:var(--t2);line-height:1.5;margin-top:6px}
+  .kv small{font-size:12px}
+  .kv span.src,.spec span.src,.metric span.src{display:inline}
+  .kv span.pv,.spec span.pv{display:inline-block}
+  @media (max-width:1700px){.brand p{display:none}.mode .alg{display:none!important}}
+  @media (max-width:1500px){.main{grid-template-columns:minmax(0,1fr) 460px}.mode .dd{display:none!important}.hint{display:none}.brand p{display:none}.modes{padding:10px 22px}.mode{padding:9px 12px;align-items:center}.top{padding:10px 18px}.tools{flex-wrap:nowrap}}
+  @media (max-width:1200px){.legend{font-size:12px;gap:10px}}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="brand">
+    <h1>🏙️ Smart-City PQC Digital Twin</h1>
+    <p>How a real city network behaves when it moves to post-quantum cryptography · 24 devices · every number cited</p>
+  </div>
+  <div class="tools">
+    <div class="field"><label for="pqSet">Algorithm strength</label>
+      <select id="pqSet">
+        <option value="auto">Recommended (strong servers, light sensors)</option>
+        <option value="cat1">Light — ML-KEM-512 / ML-DSA-44</option>
+        <option value="cat3">Standard — ML-KEM-768 / ML-DSA-65</option>
+        <option value="cnsa">Maximum (CNSA 2.0) — 1024 / 87</option>
+      </select></div>
+    <div class="field"><label>Bad network (packet loss)</label>
+      <div class="range"><input type="range" id="loss" min="0" max="10" step="0.5" value="0"><span id="lossV">0%</span></div></div>
+    <button class="btn" id="btnFail">⚡ Fail Core Router-01</button>
+    <button class="btn" id="btnBurst">▶ Replay</button>
+    <button class="btn" id="btnReset">↺ Reset</button>
+    <button class="btn" id="btnLive">○ Connect real testbed</button>
+  </div>
+</div>
+
+<div class="modes" id="modes"></div>
+
+<div class="main">
+  <div class="mapwrap" id="mapwrap">
+    <div class="mapscroll" id="mapscroll"><svg id="map" viewBox="0 0 1600 880" preserveAspectRatio="xMidYMin meet"></svg></div>
+    <div class="mapfoot">
+    <div class="legend">
+      <span><i style="background:var(--risk)"></i>Exposed</span>
+      <span><i style="background:var(--part)"></i>Partly safe</span>
+      <span><i style="background:var(--safe)"></i>Quantum-safe</span>
+      <span><i style="background:var(--na)"></i>Not affected</span>
+      <span><i style="background:var(--fail)"></i>Fails / offline</span>
+    </div>
+    <div class="hint">Hover = info · Click = details · Thicker line = bigger handshake</div>
+    </div>
+    <div class="tip" id="tip"></div>
+  </div>
+  <div class="side">
+    <div class="tabs" id="tabs">
+      <button data-tab="overview" class="on">Overview</button>
+      <button data-tab="details">Details</button>
+      <button data-tab="links">Connections</button>
+      <button data-tab="devices">Devices</button>
+      <button data-tab="city">City scale</button>
+      <button data-tab="research">Research</button>
+      <button data-tab="live">Live</button>
+      <button data-tab="learn">Learn</button>
+    </div>
+    <div class="pane" id="pane"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+// =====================================================================================
+// 0. SOURCES — every parameter below cites one of these IDs
+// =====================================================================================
+const SRC = {
+  S1:{t:'NIST FIPS 203, ML-KEM (Aug 2024) — key/ciphertext sizes',u:'https://csrc.nist.gov/pubs/fips/203/final'},
+  S2:{t:'NIST FIPS 204, ML-DSA (Aug 2024) — public key/signature sizes',u:'https://csrc.nist.gov/pubs/fips/204/final'},
+  S3:{t:'NIST FIPS 205, SLH-DSA (Aug 2024)',u:'https://csrc.nist.gov/pubs/fips/205/final'},
+  S4:{t:'pqm4 benchmarks (Kannwischer et al.), Arm Cortex-M4 cycles & stack, m4f vs m4fstack',u:'https://github.com/mupq/pqm4/blob/master/benchmarks.md'},
+  S5:{t:'Lenngren, ePrint 2025/523 — X25519 in 441,116 cycles on Cortex-M4',u:'https://eprint.iacr.org/2025/523'},
+  S6:{t:'Tasopoulos et al., ISPEC 2022 / ePrint 2021/1553 — PQ TLS 1.3 (wolfSSL+pqm4) on NUCLEO-F439ZI @180 MHz, mutual auth',u:'https://eprint.iacr.org/2021/1553'},
+  S7:{t:'Gillot, Buchanan, Turino 2026, arXiv 2610.27766 — wolfSSL TLS 1.3 PQC on Pico W, Pico 2 W, ESP32, Pi Zero',u:'https://arxiv.org/pdf/2610.27766'},
+  S8:{t:'Paquin, Stebila, Tamvada, PQCrypto 2020 — loss above 3–5% hurts multi-packet PQ handshakes',u:'https://eprint.iacr.org/2019/1447'},
+  S9:{t:'Kampanakis, NIST 5th PQC Conf. 2024 — TTLB; ML-KEM+ML-DSA add ~15 KB server flight; initcwnd=10 MSS can add an RTT',u:'https://csrc.nist.gov/csrc/media/Events/2024/fifth-pqc-standardization-conference/documents/papers/the-impact-of-data-heavy-post-quantum.pdf'},
+  S10:{t:'Sikeridis, Kampanakis, Devetsikiotis, NDSS 2020 — PQ authentication in TLS 1.3',u:'https://www.ndss-symposium.org/ndss-paper/post-quantum-authentication-in-tls-1-3-a-performance-study/'},
+  S11:{t:'draft-ietf-ipsecme-ikev2-mlkem (+RFC 9370 multiple KEs, RFC 7383 IKE fragmentation)',u:'https://www.ietf.org/archive/id/draft-ietf-ipsecme-ikev2-mlkem-08.html'},
+  S12:{t:'Cisco DevNet: PQ key exchange on Cisco 8000 Secure Router C8235-G2, IOS XE 26.1 ML-KEM / 26.2 ML-DSA',u:'https://blogs.cisco.com/developer/post-quantum-key-exchange-on-cisco-routers-ipsec-series-part-9'},
+  S13:{t:'Cloudflare changelog Apr 2026 — PQ IPsec (group 20 + ML-KEM-768/1024) interop with Cisco & Fortinet',u:'https://developers.cloudflare.com/changelog/post/2026-04-30-ipsec-post-quantum-third-party/'},
+  S14:{t:'RFC 9881 (Oct 2025) — ML-DSA in X.509 certificates',u:'https://www.rfc-editor.org/info/rfc9881'},
+  S15:{t:'RFC 10073 — Composite ML-DSA for use in X.509 PKI (Nov 2026): key = ML-DSA ‖ classical, signature = ML-DSA ‖ classical, 18 fixed pairings',u:'https://www.rfc-editor.org/rfc/rfc10073.html'},
+  S16:{t:'NSA CNSA 2.0 FAQ — ML-KEM-1024 & ML-DSA-87 only, AES-256',u:'https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSI_CNSA_2.0_FAQ_.PDF'},
+  S17:{t:'EU Coordinated Implementation Roadmap for PQC (Jun 2025) — high-risk/critical infrastructure by end-2030',u:'https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography'},
+  S18:{t:'NXP i.MX 94 — first NXP apps processor with PQC (EdgeLock Secure Enclave, hybrid ML-DSA/ECDSA)',u:'https://www.nxp.com/company/about-nxp/newsroom/NW-NXP-NEW-IMX94-APPLICATIONS-PROCESSORS'},
+  S19:{t:'The Things Network — LoRaWAN OTAA uses 128-bit AES root keys (no public-key crypto)',u:'https://www.thethingsnetwork.org/docs/lorawan/the-things-certified-security/'},
+  S20:{t:'arXiv 2611.12479 — frames per 802.15.4 / BLE / LoRaWAN; ML-KEM-768 key = 24 LoRaWAN frames ≈ 1.8 h at 1% duty cycle',u:'https://arxiv.org/pdf/2611.12479'},
+  S21:{t:'arXiv 2608.05087 — C-V2X (IEEE 1609.2, SAE J3161): only Falcon-512 fits the transport block; ECDSA P-256 = 64 B sig',u:'https://arxiv.org/pdf/2608.05087'},
+  S22:{t:'OCPP 2.0.1 Security Profile 3 requires TLS 1.3 + client certs; OCA-certified chargers list ECDHE-ECDSA suites',u:'https://openchargealliance.org/wp-content/uploads/2026/06/Certificate_OCA.0201.0166.CS_Tesla.pdf'},
+  S23:{t:'ISO 15118-20 requires TLS 1.3 mutual auth with secp521r1 / Ed448 (Hubject; CharIN guide)',u:'https://support.hubject.com/hc/en-us/articles/24333515042461-6-0-ISO15118-20-What-is-new'},
+  S24:{t:'EU PQ-REACT pilot — smart meters as PQC use case (Indra)',u:'https://www.enlit.world/library/smart-meters-selected-as-initial-use-case-for-post-quantum-crypto-pilot'},
+  S25:{t:'arXiv 2610.13026 — Matter/Thread CASE grows 1.6 kB → 22.8 kB with ML-KEM-768/ML-DSA-44',u:'https://arxiv.org/pdf/2610.13026'},
+  S26:{t:'arXiv 2611.21206 — measured TLS shares: X25519MLKEM768 1,216/1,120 B; SecP256r1MLKEM768 1,249/1,153 B',u:'https://arxiv.org/pdf/2611.21206'},
+  S27:{t:'arXiv 2609.04058 / Sosnowski et al. 2023 — AVX2 ML-KEM/ML-DSA ≈0.1 ms/op (sign a few tenths ms); PQ TLS on par with classical on servers',u:'https://arxiv.org/pdf/2609.04058'},
+  S28:{t:'arXiv 2603.19340 — ML-DSA on RP2040 Cortex-M0+: ML-DSA-44 sign ≈19.9 M cycles (~5× Cortex-M4)',u:'https://arxiv.org/pdf/2603.19340'},
+  S29:{t:'Cloudflare Radar — client PQ key agreement >60% of human traffic (Feb 2026)',u:'https://blog.cloudflare.com/radar-origin-pq-key-transparency-aspa/'},
+  S30:{t:'Dell PowerEdge R760 — 32 DDR5 slots, up to 8 TB; Xeon Gold 6544Y 16C/32T 3.6 GHz',u:'https://www.dell.com/en-us/shop/servers-storage-and-networking/new-poweredge-r760-rack-server/spd/poweredge-r760/pe_r760_15724_vi_vp'},
+  S31:{t:'Thales Luna Network HSM 7 / firmware 7.9 — ML-KEM & ML-DSA in firmware',u:'https://cpl.thalesgroup.com/blog/encryption/luna-hsm-pqc-quantum-safe-encryption'},
+  S32:{t:'StorageReview — Dell PowerEdge R7625 with 2× AMD EPYC 9354',u:'https://www.storagereview.com/review/dell-poweredge-r7625-review'},
+  S33:{t:'Cisco 8200 Series Secure Router datasheet — C8235-G2: 16 GB DRAM, 16 GB storage, IPsec 5 Gbps',u:'https://www.cisco.com/site/us/en/products/collateral/networking/sdwan-routers/8000-secure-routers/8200-series-secure-routers-ds.html'},
+  S34:{t:'Toradex Verdin iMX8M Plus — 4× A53 1.8 GHz, M7F 800 MHz, GC7000UL GPU, 2.3 TOPS NPU',u:'https://toradex.com/computer-on-modules/verdin-arm-family/nxp-imx-8m-plus'},
+  S35:{t:'NXP i.MX 94 / i.MX943 EVK — 4× A55, 2× M7, 2× M33, 0.5 TOPS NPU, 1 GB LPDDR5',u:'https://docs.zephyrproject.org/latest/boards/nxp/imx943_evk/doc/index.html'},
+  S36:{t:'NVIDIA Jetson Orin NX 16GB — 8× A78AE, 1024-core Ampere, 32 Tensor Cores, 16 GB LPDDR5',u:'https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-orin/'},
+  S37:{t:'Supermicro SYS-E300-12D-8CN6P — Xeon D-1736NT 8C/16T',u:'https://supermicro.com/en/products/system/IoT/1U/SYS-E300-12D-8CN6P'},
+  S38:{t:'RAKwireless RAK7289V2/CV2 datasheet — MT7628, 128 MB DDR2, SX1303',u:'https://docs.rakwireless.com/product-categories/wisgate/rak7289v2/datasheet/'},
+  S39:{t:'Kapsch RIS-9360 RSU / CBX-9360 OBU datasheets — 1.33 GHz dual-core x86, 1 GB ECC',u:'https://kapsch.net/_Resources/Persistent/89a018395eab30a2cb28e12416c0183a756c33f9/KTC-CVS_RIS-9360_DataSheet.pdf'},
+  S40:{t:'AXIS Q1700-LE datasheet — ARTPEC-6, 1024 MB RAM, 512 MB flash',u:'https://axis.com/dam/public/20/4b/c3/datasheet-axis-q1700-le-license-plate-camera-pt-BR-444569.pdf'},
+  S41:{t:'chargebyte Charge SOM — NXP i.MX93 1.7 GHz, 1 GB DDR4, 8 GB eMMC',u:'https://chargebyte-docs.readthedocs.io/projects/everest-charge-som/en/everest_charge_som_0.3.3/introduction.html'},
+  S42:{t:'AXIS Q1808-LE datasheet — ARTPEC-8, 2048 MB RAM, 8192 MB flash, DLPU',u:'https://www.axis.com/dam/public/23/fd/36/datasheet-axis-q1808-le-bullet-camera-en-US-555486.pdf'},
+  S43:{t:'RAKwireless RAK3172 — STM32WLE5CC, Cortex-M4 48 MHz, 64 KB RAM, 256 KB flash',u:'https://docs.rakwireless.com/product-categories/wisduo/rak3172-module/datasheet/'},
+  S44:{t:'arXiv 2604.06100 (2026) — OpenSSL 3 TLS 1.3 server: ≈1,779.68 hybrid handshakes per core-second (ML-DSA chain); classical X25519 server task-clock 0.529 ms',u:'https://arxiv.org/pdf/2604.06100'},
+  S45:{t:'Tasopoulos et al., ePrint 2023/506 — measured energy per PQ TLS 1.3 handshake on NUCLEO-F439ZI (PicoScope 5444B); Ethernet RTT 0.493 ms',u:'https://eprint.iacr.org/2023/506'},
+  S46:{t:'arXiv 2609.23902 (2026) — Raspberry Pi 4 (Cortex-A72): measured ML-KEM/ML-DSA op times and TLS 1.3 handshake times',u:'https://arxiv.org/pdf/2609.23902'},
+  S47:{t:'arXiv 2011.12035 — measured wolfSSL TLS 1.3 (ECC, AES-128-CCM) heap 9,458 B on low-power MCUs',u:'https://arxiv.org/pdf/2011.12035'},
+  S48:{t:'Rohde & Schwarz (2022) — commercial 5G NR (Deutsche Telekom, Munich) one-way latency 7–18 ms',u:'https://www.rohde-schwarz.com/us/_255963.html'},
+  S49:{t:'Martinez et al., arXiv 1810.00847 — NB-IoT field delay (Vodafone, Barcelona): 80% of datagrams 0–18 s, 17% 21–39 s, 3% 256–270 s',u:'https://arxiv.org/pdf/1810.00847'},
+  S50:{t:'GSMA — NB-IoT peak 26 kbps DL / 66 kbps UL (multi-tone); LTE Cat-4 field mean “multiple of 10 Mbps”',u:'https://www.gsma.com/iot/?p=26545'},
+  S51:{t:'Semtech AN1200.13 — LoRa time-on-air formula',u:'https://www.mouser.com/pdfdocs/semtech-lora-modem-design.pdf'},
+  S52:{t:'LoRa Alliance RP002 Regional Parameters (EU868: 1% duty cycle) & LoRaWAN 1.0.x (JOIN_ACCEPT_DELAY1 = 5 s, Join-request 23 B, Join-accept 33 B)',u:null},
+  S53:{t:'Global Risk Institute / evolutionQ, Quantum Threat Timeline Report 2025 — CRQC within 10 y: 28–49%; within 15 y: 51–70%',u:'https://globalriskinstitute.org/publication/quantum-threat-timeline-report-2025b/'},
+  S54:{t:'RFC 8446 (TLS 1.3 message encodings), RFC 6928 (initial window 10 segments), RFC 6298 (initial RTO 1 s)',u:'https://www.rfc-editor.org/rfc/rfc8446'},
+  S55:{t:'RFC 9147 DTLS 1.3 — 12-byte handshake header, unified record header, initial retransmit timer 1 s, cookie exchange',u:'https://www.rfc-editor.org/rfc/rfc9147'},
+  S56:{t:'RFC 7296 IKEv2 — payload formats (header 28 B, SA/KE/Nonce/Notify/ID/CERT/AUTH/TS)',u:'https://www.rfc-editor.org/rfc/rfc7296'},
+  S57:{t:'Speed of light in single-mode fibre (group index ≈1.468, ITU-T G.652) → ≈4.9 µs per km one way',u:null},
+  S58:{t:'Standard key/signature encodings: RFC 7748 (X25519 32 B), SEC1/RFC 8446 (P-256 65 B, P-384 97 B points), RFC 3279 (ECDSA DER), RFC 8017 (RSA public key)',u:'https://www.rfc-editor.org/rfc/rfc7748'},
+  S59:{t:'Raspberry Pi CM4 datasheet',u:'https://datasheets.raspberrypi.com/cm4/cm4-datasheet.pdf'},
+  S60:{t:'ST STM32H743ZI product page',u:'https://www.st.com/en/microcontrollers-microprocessors/stm32h743zi.html'},
+  S61:{t:'Nordic nRF9160 product page',u:'https://www.nordicsemi.com/Products/nRF9160'},
+  I:{t:'Scenario input — a property of YOUR study city (enter measured/planned value). Not data.',u:null}
+};
+
+// =====================================================================================
+// 1. ALGORITHM PARAMETERS
+// =====================================================================================
+// Key exchange: bytes sent by client (c) and server (s). kem = ML-KEM level (if any).
+const KEX = {
+  'X25519':            {c:32,  s:32,  kem:null, curve:'X25519', src:'S58'},
+  'ECDHE-P256':        {c:65,  s:65,  kem:null, curve:'P256',   src:'S21'},
+  'ECDHE-P384':        {c:97,  s:97,  kem:null, curve:'P384',   src:'S58'},
+  'X25519MLKEM768':    {c:1216,s:1120,kem:768, curve:'X25519', src:'S26'},
+  'SecP256r1MLKEM768': {c:1249,s:1153,kem:768, curve:'P256',   src:'S26'},
+  'SecP384r1MLKEM1024':{c:1665,s:1665,kem:1024,curve:'P384',   src:'S1'},
+  'ML-KEM-512':        {c:800, s:768, kem:512, curve:null, src:'S1'},
+  'ML-KEM-768':        {c:1184,s:1088,kem:768, curve:null, src:'S1'},
+  'ML-KEM-1024':       {c:1568,s:1568,kem:1024,curve:null, src:'S1'}
+};
+// Signatures: public key + signature bytes (ECDSA DER-encoded).
+const SIG = {
+  'ECDSA-P256':{pk:65,  sig:72,  dsa:null, src:'S21'},
+  'ECDSA-P384':{pk:97,  sig:104, dsa:null, src:'S58'},
+  'ECDSA-P521':{pk:133, sig:139, dsa:null, src:'S23'},
+  'RSA-2048':  {pk:270, sig:256, dsa:null, src:'S58'},
+  'RSA-3072':  {pk:398, sig:384, dsa:null, src:'S58'},
+  'ML-DSA-44': {pk:1312,sig:2420,dsa:44, src:'S2'},
+  'ML-DSA-65': {pk:1952,sig:3309,dsa:65, src:'S2'},
+  'ML-DSA-87': {pk:2592,sig:4627,dsa:87, src:'S2'},
+  'Falcon-512':{pk:897, sig:666, dsa:null, src:'S21'},
+  'SLH-DSA-128s':{pk:32,sig:7856,dsa:null,src:'S3'}
+};
+// RFC 10073 allows only fixed pairings. Keep the ML-DSA level, pick the allowed classical partner of the same family.
+const COMPOSITE_PAIR = {
+  44:{'ECDSA-P256':'ECDSA-P256','ECDSA-P384':'ECDSA-P256','ECDSA-P521':'ECDSA-P256','RSA-2048':'RSA-2048'},
+  65:{'ECDSA-P256':'ECDSA-P256','ECDSA-P384':'ECDSA-P384','ECDSA-P521':'ECDSA-P384','RSA-2048':'RSA-3072'},
+  87:{'ECDSA-P256':'ECDSA-P384','ECDSA-P384':'ECDSA-P384','ECDSA-P521':'ECDSA-P521','RSA-2048':'RSA-3072'}};
+const COMPOSITE_NAME = {'44ECDSA-P256':'MLDSA44-ECDSA-P256-SHA256','44RSA-2048':'MLDSA44-RSA2048-PSS-SHA256',
+  '65ECDSA-P256':'MLDSA65-ECDSA-P256-SHA512','65ECDSA-P384':'MLDSA65-ECDSA-P384-SHA512','65RSA-3072':'MLDSA65-RSA3072-PSS-SHA512',
+  '87ECDSA-P384':'MLDSA87-ECDSA-P384-SHA512','87ECDSA-P521':'MLDSA87-ECDSA-P521-SHA512','87RSA-3072':'MLDSA87-RSA3072-PSS-SHA512'};
+function compositeSig(dsa, classical){ // RFC 10073: raw concatenation, no extra framing
+  const partner = COMPOSITE_PAIR[dsa][classical] || 'ECDSA-P256';
+  const a=SIG['ML-DSA-'+dsa], b=SIG[partner];
+  return {pk:a.pk+b.pk, sig:a.sig+b.sig, dsa, partner, name:COMPOSITE_NAME[dsa+partner], composite:true, src:'S15'};
+}
+// pqm4 Cortex-M4 cycles [S4]: speed = m4f/m4fspeed, stack = m4fstack. Stack bytes per op.
+const PQM4 = {
+  kem:{
+    512: {speed:{kg:392423,enc:390881,dec:428167,st:[4372,5436,5412]}, stack:{kg:392224,enc:392864,dec:430202,st:[2300,2348,2332]}},
+    768: {speed:{kg:642096,enc:658754,dec:707827,st:[5396,6468,6452]}, stack:{kg:644195,enc:664654,dec:714194,st:[2820,2860,2844]}},
+    1024:{speed:{kg:1018976,enc:1031565,dec:1094008,st:[6436,7500,7484]}, stack:{kg:1020202,enc:1037953,dec:1100982,st:[3332,3372,3356]}}
+  },
+  dsa:{
+    44:{speed:{kg:1426025,sign:3943121,ver:1421623,st:[38296,44816,8912]}, stack:{kg:1807234,sign:8927957,ver:2873608,st:[4400,5020,2584]}},
+    65:{speed:{kg:2516006,sign:6193171,ver:2415944,st:[60824,68872,9888]}, stack:{kg:3425556,sign:17242683,ver:5036662,st:[4400,6556,2584]}},
+    87:{speed:{kg:4275859,sign:7947380,ver:4193104,st:[97688,107892,12060]}, stack:{kg:5835562,sign:22112217,ver:8528560,st:[4400,7984,2584]}}
+  },
+  x25519:441116 // [S5] per scalar multiplication
+};
+
+
+// ---- Provenance classes: M measured · S standard/spec · D derived by formula · P proxy (measured on other hardware) · I scenario input
+const CLS = {M:'Measured',S:'Standard',D:'Derived',P:'Proxy',I:'Scenario input'};
+
+// ---- TLS 1.3 framing (RFC 8446 encodings + measured ClientHello/ServerHello sizes)
+const TLS = {
+  chFrame: 250,   // [M S26] ClientHello bytes excluding key share (1,466 − 1,216)
+  shFrame: 95,    // [M S26] ServerHello bytes excluding key share (1,215 − 1,120)
+  rec: 22,        // [S S54] TLSCiphertext overhead: 5 B header + 1 B inner type + 16 B AEAD tag
+  hs: 4,          // [S S54] handshake message header
+  ee: 6,          // [S S54] EncryptedExtensions with empty extension list
+  certMsgHdr: 8,  // [S S54] Certificate: header 4 + context 1 + list length 3
+  certEntry: 5,   // [S S54] per cert: length 3 + extensions length 2
+  cvHdr: 8,       // [S S54] CertificateVerify: header 4 + scheme 2 + length 2
+  fin: 36         // [S S54] Finished (header 4 + SHA-256 HMAC 32)
+};
+const DTLS_EXTRA_PER_DGRAM = 16; // [D S55] +8 B handshake fragment header (12 vs 4) + +8 B DTLSPlaintext header (13 vs 5)
+const IKE = { saInitI:190, saInitR:215, inter:72, auth:201 }; // [D S56] minimal RFC 7296 payload sets (see Learn tab)
+const RTO_MS = 1000;   // [S S54/S55] initial retransmission timeout (RFC 6298, RFC 9147)
+const INITCWND = 10;   // [S S54] RFC 6928 initial window
+const FIBRE_US_PER_KM = 4.9; // [D S57]
+
+// X.509 overhead per certificate: back-calculated from S6 measured handshake sizes (see calibrate())
+let CERT_OVH = {c:0, lo:0, hi:0, pts:[]};
+
+function serverFlight(kexS, sig, chain, withCert=true){
+  const body = TLS.hs+TLS.ee + (withCert ? TLS.certMsgHdr + chain*(TLS.certEntry + sig.pk + sig.sig + CERT_OVH.c) + TLS.cvHdr + sig.sig : 0) + TLS.fin;
+  return TLS.shFrame + kexS + body + TLS.rec*Math.ceil(body/16384);
+}
+function clientFlight2(sig, chain, mutual){
+  const body = (mutual ? TLS.certMsgHdr + chain*(TLS.certEntry + sig.pk + sig.sig + CERT_OVH.c) + TLS.cvHdr + sig.sig : 0) + TLS.fin;
+  return body + TLS.rec*Math.ceil(body/16384);
+}
+// S6 measured mutual-auth totals (1 cert per side) → solve for X.509 overhead
+function calibrate(){
+  const meas = [{n:'ECDSA+ECDHE P-256',b:2353,k:'ECDHE-P256',s:'ECDSA-P256'},{n:'Dilithium2+Kyber512',b:14748,k:'ML-KEM-512',s:'ML-DSA-44'},{n:'Dilithium3+Kyber768',b:20224,k:'ML-KEM-768',s:'ML-DSA-65'}];
+  CERT_OVH.c = 0;
+  const pts = meas.map(m=>{
+    const k=KEX[m.k], g=SIG[m.s];
+    const base = TLS.chFrame + k.c + serverFlight(k.s,g,1) + clientFlight2(g,1,true);
+    return {...m, ovh: Math.max(0,(m.b-base)/2)};
+  });
+  const o = pts.map(p=>p.ovh).sort((a,b)=>a-b);
+  CERT_OVH = {c:o[1], lo:o[0], hi:o[2], pts};
+}
+
+// ---- Device compute + energy profiles (client side, full handshake). Times in ms, energy in mJ.
+// keys: 'c' ECDHE-P256+ECDSA, 'cx' X25519+ECDSA, 'K/D' ML-KEM-K + ML-DSA-D
+const PROFILES = {
+  server:{kind:'fixed', label:'x86-64 server, OpenSSL 3 (measured server CPU per handshake)', classical:0.529, pq:1000/1779.68, src:['S44']},
+  pi4:{kind:'meas', label:'Raspberry Pi 4, Cortex-A72 (measured TLS 1.3 handshakes + per-op times)',
+       meas:{'c':5.1,'512/44':5.0,'768/65':5.7,'1024/65':5.8},
+       opsUs:{kem:{512:{kg:79,enc:94.4,dec:114.8},768:{kg:130,enc:151,dec:179},1024:{kg:200,enc:286,dec:262}},
+              dsa:{44:{kg:208.4,sign:914.7,ver:223.2},65:{kg:369,sign:1492,ver:360},87:{kg:566,sign:1817,ver:588}}}, src:['S46']},
+  f439:{kind:'meas', label:'NUCLEO-F439ZI Cortex-M4 @ 180 MHz (wolfSSL, mutual auth, Ethernet)', clock:180e6, effHz:180e6,
+        meas:{'c':109.171,'512/44':96.318,'768/65':157.126},
+        energy:{mut:{'c':18.242,'512/44':15.006,'768/65':25.392,'1024/65':26.693}, uni:{'c':18.533,'512/44':12.277,'768/65':17.569,'1024/65':19.066}}, src:['S6','S45','S4']},
+  esp32:{kind:'meas', label:'ESP32 Xtensa LX6 @ 240 MHz (wolfSSL, server-auth, Wi-Fi)', effHz:88e6,
+        meas:{'c':126.3,'cx':999.4,'512/44':115.2,'512/65':145.7,'768/44':121.2,'768/65':146.6},
+        energy:{uni:{'c':1000/52.1,'cx':1000/16.2,'512/44':1000/56.5,'512/65':1000/48.2,'768/44':1000/56.3,'768/65':1000/48.4}}, src:['S7'],
+        effNote:'88 MHz-equivalent = 529,333 pqm4 cycles ÷ measured (768/44 − 512/44) 6.0 ms'},
+  picow:{kind:'meas', label:'Raspberry Pi Pico W RP2040 @ 125 MHz (wolfSSL, server-auth, Wi-Fi)', effHz:25e6,
+        meas:{'c':757.9,'cx':349.9,'512/44':197.4}, oom:['512/65','512/87','768/44','768/65','768/87','1024/44','1024/65','1024/87'],
+        energy:{uni:{'c':1000/48.9,'cx':1000/72.7,'512/44':1000/141.9}}, src:['S7','S28'],
+        effNote:'25 MHz-equivalent: RP2040 needs ≈5× Cortex-M4 cycles for ML-DSA (S28)'},
+  pizero:{kind:'meas', label:'Raspberry Pi Zero ARM1176 @ 1 GHz (wolfSSL, server-auth, Wi-Fi)', clock:1e9, effHz:220e6,
+        meas:{'c':23.2,'cx':19.7,'512/44':19.8,'512/65':22.5,'768/44':22.2,'768/65':26.2},
+        energy:{uni:{'c':1000/246.0,'cx':1000/254.6,'512/44':1000/265.9,'512/65':1000/241.6,'768/44':1000/255.4,'768/65':1000/220.8}}, src:['S7'],
+        effNote:'220 MHz-equivalent = 529,333 cycles ÷ measured (768/44 − 512/44) 2.4 ms'}
+};
+const TLS_STACK_HEAP = 9458; // [M S47] wolfSSL TLS 1.3 ECC heap on MCU
+
+// ---- Network media. rtt in ms (one round trip). lo/hi = published range. cls = provenance.
+const MEDIA = {
+  dci:  {label:'Fibre DCI',              kind:'fibre', km:20, kbps:1e8, rateSrc:'interface rate'},
+  wan:  {label:'Dark-fibre WAN',         kind:'fibre', km:30, kbps:1e7, rateSrc:'interface rate'},
+  metro:{label:'Metro fibre ring',       kind:'fibre', km:10, kbps:1e7, rateSrc:'interface rate'},
+  subst:{label:'Utility fibre WAN',      kind:'fibre', km:15, kbps:1e6, rateSrc:'interface rate'},
+  lan:  {label:'Data-centre Ethernet',   kind:'eth',  rtt:0.493, kbps:2.5e7, cls:'M', src:'S45'},
+  poe:  {label:'PoE Gigabit Ethernet',   kind:'eth',  rtt:0.493, kbps:1e6,   cls:'M', src:'S45'},
+  ieth: {label:'Industrial Ethernet 100M',kind:'eth', rtt:0.493, kbps:1e5,   cls:'M', src:'S45'},
+  fwa:  {label:'5G fixed-wireless',      kind:'cell', rtt:25, lo:14, hi:36, kbps:1e4, cls:'M', src:'S48', note:'RTT = 2 × measured one-way 7–18 ms; rate = GSMA field lower bound 10 Mbps (S50)'},
+  mec:  {label:'5G MEC backhaul',        kind:'cell', rtt:25, lo:14, hi:36, kbps:1e4, cls:'M', src:'S48', note:'as 5G fixed-wireless'},
+  lte:  {label:'LTE Cat-4 backhaul',     kind:'cell', rtt:36, lo:36, hi:36, kbps:1e4, cls:'P', src:'S48', note:'no numeric LTE RTT found; uses the 5G worst case as a lower bound (LTE is slower in uplink per S48) — replace with a measurement'},
+  wifi: {label:'Wi-Fi (LAN)',            kind:'wifi', rtt:0, kbps:Infinity, cls:'M', src:'S7', note:'already inside the measured Wi-Fi handshake times (S7)'},
+  nbiot:{label:'NB-IoT (Cat-NB1)',       kind:'nbiot', ul:66, dl:26, p80:18000, cls:'M', src:'S49', note:'rates: 3GPP peak (S50); delay: field-measured, 80% of packets within 18 s (S49)'},
+  lora: {label:'LoRaWAN EU868 SF12',     kind:'lora', cls:'D', src:'S51'},
+  pc5:  {label:'C-V2X PC5 sidelink',     kind:'pc5',  cls:'M', src:'S21'}
+};
+function mediaRtt(m, which='c'){
+  if (m.kind==='fibre') return 2*m.km*FIBRE_US_PER_KM/1000;
+  if (which==='lo' && m.lo!=null) return m.lo;
+  if (which==='hi' && m.hi!=null) return m.hi;
+  return m.rtt||0;
+}
+// LoRa time-on-air (Semtech AN1200.13): SF12, BW 125 kHz, CR 4/5, 8-symbol preamble, explicit header, CRC on, LDRO on
+function loraToA(PL, SF=12, BW=125000, CR=1){
+  const Ts = Math.pow(2,SF)/BW, DE = (SF>=11 && BW===125000)?1:0;
+  const nPay = 8 + Math.max(Math.ceil((8*PL - 4*SF + 28 + 16)/(4*(SF-2*DE)))*(CR+4), 0);
+  return ((8 + 4.25) + nPay) * Ts * 1000; // ms
+}
+const LORA = {maxPL:51, hdr:13, duty:0.01, joinReq:23, joinAcc:33, joinDelay:5000}; // [S S52]
+
+// =====================================================================================
+// 4. TOPOLOGY — real hardware & protocols
+// =====================================================================================
+const nodes = [
+  // Tier 1 — Cloud & trust plane
+  {id:'CLD-1',tier:'CLOUD',label:'City Platform-01',sub:'Dell R760',x:.22,y:.09,prof:'server',
+   spec:{model:'Dell PowerEdge R760 (2U, 2-socket)',cpu:'2× Intel Xeon Gold 6544Y — 16C/32T each, 3.6 GHz, 45 MB cache, 270 W',ram:'512 GB DDR5 RDIMM (16 × 32 GB; platform max 8 TB, 32 slots)',gpu:'None fitted (supports up to 2 double-wide GPUs)',storage:'NVMe SSD (E3.S / 2.5")',crypto:'Software: OpenSSL 3.5 (ML-KEM / ML-DSA)',os:'Ubuntu Server 24.04 LTS',src:'S30'},
+   ramKB:536870912,pq:'Software PQC available (OpenSSL 3.5)',
+   role:'Primary city data platform: telemetry ingest (MQTT/HTTPS), analytics, digital-twin state.'},
+  {id:'PKI-1',tier:'PKI',label:'City PKI + HSM',sub:'Thales Luna HSM 7',x:.50,y:.09,prof:'server',
+   spec:{model:'Thales Luna Network HSM 7, firmware 7.9 + EJBCA issuing CA',cpu:'Not published by Thales',ram:'Not published by Thales',gpu:'None',storage:'Up to 100 isolated partitions',crypto:'ML-KEM (FIPS 203) & ML-DSA (FIPS 204) in firmware; >20,000 ECC and >10,000 RSA ops/s',os:'Luna appliance OS',src:'S31'},
+   ramKB:null,pq:'Firmware 7.9 adds ML-KEM and ML-DSA natively (S31); RFC 9881 ML-DSA certificates (S14)',
+   role:'Issues device/gateway/router certificates; signs firmware. Certificate sizes here drive every handshake below.'},
+  {id:'CLD-2',tier:'CLOUD',label:'City Platform-02',sub:'Dell R7625',x:.78,y:.09,prof:'server',
+   spec:{model:'Dell PowerEdge R7625 (2U, 2-socket)',cpu:'2× AMD EPYC 9354 — 32C/64T each, 3.25 GHz base / 3.75 GHz boost, 256 MB L3, 280 W',ram:'512 GB DDR5-4800 RDIMM (platform: 24 slots)',gpu:'None fitted (up to 2 × 300 W double-wide)',storage:'NVMe SSD',crypto:'Software: OpenSSL 3.5; AMD SME/SEV memory encryption',os:'Ubuntu Server 24.04 LTS',src:'S32'},
+   ramKB:536870912,pq:'Software PQC available (OpenSSL 3.5)',
+   role:'Active-active disaster-recovery site.'},
+  // Tier 2 — Core
+  {id:'RTR-1',tier:'CORE',label:'Core Router-01',sub:'Cisco C8235-G2',x:.34,y:.28,prof:'server',
+   spec:{model:'Cisco 8200 Series Secure Router C8235-G2, IOS XE 26.2',cpu:'Dedicated secure networking processor (model not published by Cisco)',ram:'16 GB DRAM',gpu:'None',storage:'16 GB',crypto:'Hardware crypto; IPsec 5 Gbps (512 B); up to 2,500 IPsec tunnels from IOS XE 26.2.1; ML-KEM (26.1) + ML-DSA (26.2)',os:'Cisco IOS XE 26.2',ports:'2× 1/10 GE SFP+, 8× 2.5 GE mGig',src:'S33'},
+   ramKB:16777216,pq:'IOS XE 26.1: ML-KEM hybrid IKEv2 · 26.2: ML-DSA IKEv2 auth + IKEv2 fragmentation (S12)',
+   role:'Metro aggregation; terminates IKEv2/IPsec to cloud and edge sites.'},
+  {id:'RTR-2',tier:'CORE',label:'Core Router-02',sub:'Cisco C8235-G2',x:.66,y:.28,prof:'server',
+   spec:{model:'Cisco 8200 Series Secure Router C8235-G2, IOS XE 26.2',cpu:'Dedicated secure networking processor (model not published by Cisco)',ram:'16 GB DRAM',gpu:'None',storage:'16 GB',crypto:'IPsec 5 Gbps (512 B); up to 2,500 tunnels (26.2.1); ML-KEM + ML-DSA',os:'Cisco IOS XE 26.2',ports:'2× 1/10 GE SFP+, 8× 2.5 GE mGig',src:'S33'},
+   ramKB:16777216,pq:'As RTR-1 (S12); interop with Cloudflare/Fortinet confirmed (S13)',
+   role:'Redundant metro core; only uplink for Edge-Enviro and Edge-Transit.'},
+  // Tier 3 — Edge
+  {id:'EDG-1',tier:'EDGE',label:'Edge-Traffic',sub:'i.MX 8M Plus',x:.09,y:.47,prof:'pi4',primary:'RTR-1',
+   spec:{model:'Toradex Verdin iMX8M Plus Quad 4GB WB IT (0058) on Verdin carrier',cpu:'NXP i.MX 8M Plus: 4× Cortex-A53 @ 1.8 GHz + 1× Cortex-M7F @ 800 MHz',ram:'4 GB LPDDR4',gpu:'Vivante GC7000UL 3D GPU (≈16 GFLOPS) + 2.3 TOPS NPU',storage:'32 GB eMMC',crypto:'ARMv8 Crypto Extensions (AES/SHA); NXP CAAM; no PQC hardware',os:'Torizon OS / Yocto Linux',src:'S34'},
+   ramKB:4194304,pq:'Software (OpenSSL 3.5 / liboqs)',
+   role:'Intersection controller hub; terminates camera MQTT/TLS and signal-controller DTLS. Single-homed to RTR-1.'},
+  {id:'EDG-2',tier:'EDGE',label:'Edge-Grid',sub:'i.MX943 EVK',x:.30,y:.47,prof:'pi4',primary:'RTR-1',
+   spec:{model:'NXP i.MX943 EVK (MIMX94398) — preproduction silicon',cpu:'4× Cortex-A55 @ 1.7 GHz + 2× Cortex-M7 + 2× Cortex-M33 @ 333 MHz',ram:'1 GB LPDDR5 (8 Gbit, inline ECC) + 3.5 MB on-chip SRAM',gpu:'No 3D GPU (2D compositor only); eIQ Neutron NPU 0.5 TOPS',storage:'64 MB octal-SPI NOR + SD/eMMC',crypto:'EdgeLock Secure Enclave (Advanced): PQ root of trust, hybrid ML-DSA/ECDSA firmware signing',os:'Linux (A55) + Zephyr/FreeRTOS (M-cores)',src:'S35'},
+   ramKB:1048576,pq:'PQ hardware root of trust; hybrid ML-DSA/ECDSA secure-enclave firmware (S18)',
+   role:'Substation / AMI head-end: LwM2M server for meters, OCPP CSMS proxy for chargers. Single-homed to RTR-1.'},
+  {id:'EDG-3',tier:'EDGE',label:'Edge-Safety',sub:'Jetson Orin NX',x:.50,y:.47,prof:'pi4',primary:'RTR-1',
+   spec:{model:'NVIDIA Jetson Orin NX 16GB module (on carrier board)',cpu:'8× Arm Cortex-A78AE v8.2, 64-bit',ram:'16 GB 128-bit LPDDR5, 102.4 GB/s',gpu:'1024-core NVIDIA Ampere GPU + 32 Tensor Cores, 918 MHz; 2× NVDLA; 100 TOPS sparse INT8 (157 TOPS in Super mode)',storage:'External NVMe (M.2)',crypto:'ARMv8 Crypto Extensions; no PQC hardware',os:'JetPack 6 (Ubuntu 22.04)',src:'S36'},
+   ramKB:16777216,pq:'Software (OpenSSL 3.5)',
+   role:'Video analytics; dual-homed (RTR-1 primary, RTR-2 backup).'},
+  {id:'EDG-4',tier:'EDGE',label:'Edge-Enviro',sub:'Pi CM4',x:.70,y:.47,prof:'pi4',primary:'RTR-2',
+   spec:{model:'Raspberry Pi Compute Module 4 — CM4104032 (wireless, 4 GB, 32 GB eMMC)',cpu:'Broadcom BCM2711: 4× Cortex-A72 @ 1.5 GHz',ram:'4 GB LPDDR4-3200',gpu:'VideoCore VI',storage:'32 GB eMMC',crypto:'No dedicated crypto engine (software AES/ECC)',os:'Raspberry Pi OS (Debian 12) + ChirpStack v4',src:'S59'},
+   ramKB:4194304,pq:'Software (OpenSSL 3.5)',
+   role:'Environmental sensing hub + LoRaWAN network/join server for the north gateway.'},
+  {id:'EDG-5',tier:'EDGE',label:'Edge-Transit',sub:'Supermicro E300',x:.90,y:.47,prof:'server',primary:'RTR-2',
+   spec:{model:'Supermicro SYS-E300-12D-8CN6P (mini-1U edge server)',cpu:'Intel Xeon D-1736NT — 8C/16T, up to 15 MB cache',ram:'64 GB DDR4-2933 ECC (4 slots, max 256 GB)',gpu:'None (optional PCIe 4.0 x16 slot)',storage:'1× 2.5" SATA SSD + M.2',crypto:'Software: OpenSSL 3.5',os:'Ubuntu Server 24.04 LTS',ports:'4× 1 GbE + 2× 25 GbE SFP28',src:'S37'},
+   ramKB:67108864,pq:'Software (OpenSSL 3.5)',
+   role:'Transit telemetry, V2X application server, LoRaWAN NS for rail gateway.'},
+  // Tier 4 — Access
+  {id:'ACC-3',tier:'ACCESS',label:'NB-IoT cell',sub:'Operator eNodeB',x:.24,y:.66,prof:'server',
+   spec:{model:'Mobile-operator NB-IoT macro eNodeB + EPC (operator-owned)',cpu:'Not published / operator equipment',ram:'Not published',gpu:'None',storage:'—',crypto:'3GPP AKA, symmetric (no public-key handshake at radio layer)',os:'Vendor RAN software',src:'I'},
+   ramKB:null,pq:'Operator-controlled; DTLS runs end-to-end through it',
+   role:'Carries meter DTLS/CoAP to Edge-Grid. Not a crypto endpoint for the device session.'},
+  {id:'ACC-1',tier:'ACCESS',label:'LoRaWAN GW-North',sub:'RAK7289V2',x:.73,y:.66,prof:'pizero',
+   spec:{model:'RAKwireless WisGate Edge Pro RAK7289V2 (8-ch, outdoor IP67)',cpu:'MediaTek MT7628 (MIPS 24KEc, 580 MHz)',ram:'128 MB DDR2',gpu:'None',storage:'Flash (WisGateOS 2)',crypto:'Software only; LoRa concentrator Semtech SX1303',os:'WisGateOS 2 (OpenWrt-based), LoRa Basic Station',src:'S38'},
+   ramKB:131072,pq:'TLS backhaul can be upgraded in software; radio side is AES-128 only (S19)',
+   role:'Forwards LoRaWAN frames; never sees application keys.'},
+  {id:'ACC-4',tier:'ACCESS',label:'C-V2X RSU',sub:'Kapsch RIS-9360',x:.84,y:.66,prof:'pi4',
+   spec:{model:'Kapsch RIS-9360 C-V2X Roadside Unit (5.9 GHz LTE-V2X)',cpu:'Dual-core 64-bit x86 @ 1.33 GHz',ram:'1 GB ECC RAM',gpu:'None',storage:'4 GB flash + SD slot',crypto:'IEEE 1609.2 ECDSA (P-256)',os:'Linux',src:'S39'},
+   ramKB:1048576,pq:'No standard PQ profile in IEEE 1609.2 yet (S21)',
+   role:'Broadcasts/receives signed safety messages (SPaT/BSM).'},
+  {id:'ACC-2',tier:'ACCESS',label:'LoRaWAN GW-Rail',sub:'RAK7289CV2',x:.955,y:.66,prof:'pizero',
+   spec:{model:'RAKwireless WisGate Edge Pro RAK7289CV2 (with LTE backhaul)',cpu:'MediaTek MT7628 (MIPS 24KEc, 580 MHz)',ram:'128 MB DDR2',gpu:'None',storage:'Flash',crypto:'Software only; Semtech SX1303 concentrator',os:'WisGateOS 2, LoRa Basic Station',src:'S38'},
+   ramKB:131072,pq:'As GW-North',
+   role:'Track-side gateway on LTE backhaul.'},
+  // Tier 5 — Field devices
+  {id:'IOT-01',tier:'IOT',label:'ANPR Camera',sub:'Axis Q1700-LE',x:.04,y:.82,prof:'pizero',
+   spec:{model:'AXIS Q1700-LE License Plate Camera (discontinued; AXIS OS support to 2030)',cpu:'Axis ARTPEC-6 SoC',ram:'1024 MB RAM',gpu:'None (video encoder in SoC)',storage:'512 MB flash + microSD',crypto:'Software TLS; IEEE 802.1X EAP-TLS',os:'AXIS OS 11 (LTS 2024)',src:'S40'},
+   ramKB:1048576,pq:'Depends on AXIS OS updates (no PQC announced)',role:'Plate images/metadata over MQTT/TLS 1.3.'},
+  {id:'IOT-02',tier:'IOT',label:'Signal Controller',sub:'STM32H743',x:.14,y:.82,prof:'f439',clock:480e6,
+   spec:{model:'STM32H743ZI controller board (lab: NUCLEO-H743ZI2)',cpu:'Arm Cortex-M7 @ 480 MHz',ram:'1 MB SRAM (incl. TCM)',gpu:'None (Chrom-ART 2D DMA only)',storage:'2 MB flash',crypto:'No crypto accelerator on H743 (H753 variant adds AES/HASH); TRNG',os:'FreeRTOS + wolfSSL',src:'S60'},
+   ramKB:1024,pq:'wolfSSL + pqm4-class code (S6 approach)',role:'Safety-critical actuator; verifies signed phase commands.'},
+  {id:'IOT-03',tier:'IOT',label:'Smart Meter',sub:'nRF9160',x:.24,y:.82,prof:'f439',clock:64e6,
+   spec:{model:'Nordic nRF9160 SiP (lab: nRF9160 DK)',cpu:'Arm Cortex-M33 @ 64 MHz',ram:'256 KB RAM',gpu:'None',storage:'1 MB flash',crypto:'Arm CryptoCell-310 (AES, SHA, ECC); LTE-M/NB-IoT modem + GPS',os:'Zephyr (nRF Connect SDK), LwM2M client',src:'S61'},
+   ramKB:256,pq:'Application-core software only; PQ-REACT is piloting PQC meters (S24)',role:'AMI endpoint; 15-min readings.'},
+  {id:'IOT-04',tier:'IOT',label:'EV Charger',sub:'Charge SOM',x:.34,y:.82,prof:'pi4',
+   spec:{model:'chargebyte Charge SOM (EVerest stack)',cpu:'NXP i.MX 93 @ 1.7 GHz (Cortex-A55 + Cortex-M33)',ram:'1 GB DDR4',gpu:'None (Ethos-U65 microNPU in SoC)',storage:'8 GB eMMC',crypto:'EdgeLock Secure Enclave',os:'Yocto Linux, EVerest (OCPP 2.0.1, ISO 15118-2/-20)',src:'S41'},
+   ramKB:1048576,pq:'Certified chargers list ECDHE-ECDSA suites only today (S22)',role:'OCPP 2.0.1 Security Profile 3: TLS 1.3 with client certificate.'},
+  {id:'IOT-05',tier:'IOT',label:'Street CCTV',sub:'Axis Q1808-LE',x:.44,y:.82,prof:'pi4',
+   spec:{model:'AXIS Q1808-LE Bullet Camera (4K, 10 MP)',cpu:'Axis ARTPEC-8 SoC',ram:'2048 MB RAM',gpu:'Deep Learning Processing Unit (DLPU)',storage:'8192 MB flash + microSD',crypto:'Axis Edge Vault (secure element); IEEE 802.1X',os:'AXIS OS',src:'S42'},
+   ramKB:2097152,pq:'Depends on AXIS OS updates (no PQC announced)',role:'Video to Edge-Safety; control channel TLS 1.3.'},
+  {id:'IOT-06',tier:'IOT',label:'SOS Beacon',sub:'ESP32',x:.54,y:.82,prof:'esp32',
+   spec:{model:'Espressif ESP32-WROOM-32E module (no PSRAM; lab: ESP32-DevKitC)',cpu:'2× Xtensa LX6 @ 240 MHz',ram:'520 KB SRAM',gpu:'None',storage:'4 MB SPI flash',crypto:'Hardware AES, SHA, RSA/bignum accelerators; Wi-Fi + Bluetooth',os:'ESP-IDF (FreeRTOS) + wolfSSL',src:'S7'},
+   ramKB:520,pq:'Measured PQ TLS 1.3 handshakes exist (S7)',role:'Emergency call box over Wi-Fi.'},
+  {id:'IOT-07',tier:'IOT',label:'Air Quality',sub:'Pico W',x:.64,y:.82,prof:'picow',
+   spec:{model:'Raspberry Pi Pico W',cpu:'RP2040: 2× Cortex-M0+ @ 133 MHz (benchmarked at 125 MHz)',ram:'264 KB SRAM',gpu:'None',storage:'2 MB QSPI flash',crypto:'None (no hardware crypto); Wi-Fi via Infineon CYW43439',os:'Pico SDK (FreeRTOS) + wolfSSL',src:'S7'},
+   ramKB:264,pq:'Only ML-KEM-512/ML-DSA-44 fits; larger sets run out of memory (S7)',role:'PM2.5/NOx telemetry every 30 s via MQTT/TLS.'},
+  {id:'IOT-08',tier:'IOT',label:'Water Valve',sub:'RAK3172',x:.74,y:.82,prof:null,
+   spec:{model:'RAKwireless RAK3172 module (STM32WLE5CC)',cpu:'Arm Cortex-M4 @ 48 MHz',ram:'64 KB SRAM',gpu:'None',storage:'256 KB flash (ECC)',crypto:'Hardware AES-256 + TRNG; integrated sub-GHz LoRa radio',os:'RUI3 / STM32CubeWL LoRaWAN stack',src:'S43'},
+   ramKB:64,pq:'LoRaWAN uses AES-128 only (S19)',role:'Pipeline pressure valve; downlink commands.'},
+  {id:'IOT-09',tier:'IOT',label:'Bus OBU',sub:'Kapsch CBX-9360',x:.84,y:.82,prof:null,
+   spec:{model:'Kapsch CBX-9360 C-V2X on-board unit',cpu:'Dual-core 64-bit x86 @ 1.33 GHz',ram:'1 GB ECC RAM',gpu:'None',storage:'4 GB flash + microSD',crypto:'IEEE 1609.2 ECDSA P-256 pseudonym certificates',os:'Linux',src:'S39'},
+   ramKB:1048576,pq:'1609.2 mandates ECDSA P-256 (S21)',role:'Broadcasts signed position/priority requests to RSU.'},
+  {id:'IOT-10',tier:'IOT',label:'Rail Sensor',sub:'RAK3172',x:.955,y:.82,prof:null,
+   spec:{model:'RAKwireless RAK3172 module (STM32WLE5CC), battery powered',cpu:'Arm Cortex-M4 @ 48 MHz',ram:'64 KB SRAM',gpu:'None',storage:'256 KB flash (ECC)',crypto:'Hardware AES-256 + TRNG',os:'RUI3 LoRaWAN stack',src:'S43'},
+   ramKB:64,pq:'LoRaWAN AES-128 only (S19)',role:'Track vibration; hourly uplinks.'}
+];
+nodes.forEach(n=>{ n.hw = n.spec.model; });
+const CORES = {'CLD-1':32,'CLD-2':64,'EDG-1':4,'EDG-2':4,'EDG-3':8,'EDG-4':4,'EDG-5':8,'ACC-1':1,'ACC-2':1,'ACC-4':2};
+const EXACT = new Set(['EDG-4','IOT-06','IOT-07']); // node CPU identical to the measured board
+nodes.forEach(n=>{ n.cores = CORES[n.id]||null; n.exact = EXACT.has(n.id); });
+
+
+// proto: tls | dtls | ike | lorawan | v2x. client = node in client/initiator role.
+// c = classical baseline config. chain = certs sent per side. mutual = client auth.
+const links = [
+  {id:'L-01',from:'CLD-1',to:'CLD-2',hop:'CLOUD',medium:'dci',proto:'tls',client:'CLD-1',mutual:true,chain:2,
+   c:{kex:'X25519',sig:'ECDSA-P256'},note:'Replication between sites (TLS 1.3, mTLS).'},
+  {id:'L-02',from:'CLD-1',to:'PKI-1',hop:'CLOUD',medium:'lan',proto:'tls',client:'CLD-1',mutual:true,chain:2,
+   c:{kex:'ECDHE-P384',sig:'ECDSA-P384'},note:'Certificate issuance (EST/ACME over TLS).'},
+  {id:'L-03',from:'CLD-1',to:'RTR-1',hop:'CLOUD-CORE',medium:'wan',proto:'ike',client:'RTR-1',mutual:true,chain:1,
+   c:{kex:'ECDHE-P384',sig:'ECDSA-P384'},note:'IKEv2 group 20 site-to-site tunnel.'},
+  {id:'L-04',from:'CLD-1',to:'RTR-2',hop:'CLOUD-CORE',medium:'wan',proto:'ike',client:'RTR-2',mutual:true,chain:1,
+   c:{kex:'ECDHE-P384',sig:'ECDSA-P384'},note:'IKEv2 tunnel.'},
+  {id:'L-05',from:'CLD-2',to:'RTR-1',hop:'CLOUD-CORE',medium:'wan',proto:'ike',client:'RTR-1',mutual:true,chain:1,
+   c:{kex:'ECDHE-P384',sig:'ECDSA-P384'},note:'IKEv2 tunnel (DR path).'},
+  {id:'L-06',from:'CLD-2',to:'RTR-2',hop:'CLOUD-CORE',medium:'wan',proto:'ike',client:'RTR-2',mutual:true,chain:1,
+   c:{kex:'ECDHE-P384',sig:'ECDSA-P384'},note:'IKEv2 tunnel (DR path).'},
+  {id:'L-07',from:'RTR-1',to:'EDG-1',hop:'CORE-EDGE',medium:'metro',proto:'ike',client:'EDG-1',mutual:true,chain:1,
+   c:{kex:'ECDHE-P384',sig:'ECDSA-P384'},note:'Only uplink of Edge-Traffic.'},
+  {id:'L-08',from:'RTR-1',to:'EDG-2',hop:'CORE-EDGE',medium:'subst',proto:'ike',client:'EDG-2',mutual:true,chain:1,
+   c:{kex:'ECDHE-P384',sig:'RSA-2048'},note:'Utility WAN; IEC 62351-style PKI with RSA certs. Only uplink of Edge-Grid.'},
+  {id:'L-09',from:'RTR-1',to:'EDG-3',hop:'CORE-EDGE',medium:'metro',proto:'ike',client:'EDG-3',mutual:true,chain:1,
+   c:{kex:'ECDHE-P384',sig:'ECDSA-P384'},note:'Primary uplink of Edge-Safety.'},
+  {id:'L-10',from:'RTR-2',to:'EDG-3',hop:'CORE-EDGE',medium:'metro',proto:'ike',client:'EDG-3',mutual:true,chain:1,
+   c:{kex:'ECDHE-P384',sig:'ECDSA-P384'},note:'Backup uplink of Edge-Safety.'},
+  {id:'L-11',from:'RTR-2',to:'EDG-4',hop:'CORE-EDGE',medium:'fwa',proto:'ike',client:'EDG-4',mutual:true,chain:1,
+   c:{kex:'ECDHE-P384',sig:'ECDSA-P384'},note:'5G fixed wireless, 1400 B MTU.'},
+  {id:'L-12',from:'RTR-2',to:'EDG-5',hop:'CORE-EDGE',medium:'mec',proto:'ike',client:'EDG-5',mutual:true,chain:1,
+   c:{kex:'ECDHE-P384',sig:'ECDSA-P384'},note:'MEC backhaul.'},
+  {id:'L-13',from:'EDG-2',to:'ACC-3',hop:'EDGE-ACCESS',medium:'metro',proto:'ike',client:'EDG-2',mutual:true,chain:1,
+   c:{kex:'ECDHE-P256',sig:'ECDSA-P256'},note:'Operator SGi/APN tunnel to the head-end.'},
+  {id:'L-14',from:'EDG-4',to:'ACC-1',hop:'EDGE-ACCESS',medium:'metro',proto:'tls',client:'ACC-1',mutual:true,chain:2,
+   c:{kex:'X25519',sig:'ECDSA-P256'},note:'LoRa Basic Station over TLS (wss) to ChirpStack.'},
+  {id:'L-15',from:'EDG-5',to:'ACC-4',hop:'EDGE-ACCESS',medium:'metro',proto:'tls',client:'ACC-4',mutual:true,chain:2,
+   c:{kex:'X25519',sig:'ECDSA-P256'},note:'RSU backhaul to V2X application server.'},
+  {id:'L-16',from:'EDG-5',to:'ACC-2',hop:'EDGE-ACCESS',medium:'lte',proto:'tls',client:'ACC-2',mutual:true,chain:2,
+   c:{kex:'X25519',sig:'ECDSA-P256'},note:'Basic Station over LTE.'},
+  {id:'L-17',from:'EDG-1',to:'IOT-01',hop:'FIELD',medium:'poe',proto:'tls',client:'IOT-01',mutual:true,chain:2,
+   c:{kex:'X25519',sig:'ECDSA-P256'},note:'MQTT over TLS 1.3.'},
+  {id:'L-18',from:'EDG-1',to:'IOT-02',hop:'FIELD',medium:'ieth',proto:'dtls',client:'IOT-02',mutual:true,chain:1,constrained:true,
+   c:{kex:'ECDHE-P256',sig:'ECDSA-P256'},note:'DTLS 1.3 command channel; CA cert pre-installed (chain = leaf only).'},
+  {id:'L-19',from:'ACC-3',to:'IOT-03',hop:'FIELD',medium:'nbiot',proto:'dtls',client:'IOT-03',server:'EDG-2',mutual:true,chain:1,constrained:true,
+   c:{kex:'ECDHE-P256',sig:'ECDSA-P256'},note:'LwM2M bootstrap/registration, DTLS 1.3 terminates at Edge-Grid.'},
+  {id:'L-20',from:'EDG-2',to:'IOT-04',hop:'FIELD',medium:'ieth',proto:'tls',client:'IOT-04',mutual:true,chain:2,
+   c:{kex:'ECDHE-P256',sig:'ECDSA-P256'},note:'OCPP 2.0.1 Security Profile 3 (S22).'},
+  {id:'L-21',from:'EDG-3',to:'IOT-05',hop:'FIELD',medium:'poe',proto:'tls',client:'IOT-05',mutual:true,chain:2,
+   c:{kex:'X25519',sig:'ECDSA-P256'},note:'Camera control channel; bulk video uses SRTP keys derived after handshake.'},
+  {id:'L-22',from:'EDG-3',to:'IOT-06',hop:'FIELD',medium:'wifi',proto:'tls',client:'IOT-06',mutual:false,chain:2,constrained:true,
+   c:{kex:'ECDHE-P256',sig:'ECDSA-P256'},note:'Server-auth TLS 1.3 (matches S7 setup).'},
+  {id:'L-23',from:'EDG-4',to:'IOT-07',hop:'FIELD',medium:'wifi',proto:'tls',client:'IOT-07',mutual:false,chain:2,constrained:true,
+   c:{kex:'ECDHE-P256',sig:'ECDSA-P256'},note:'MQTT over TLS 1.3, server-auth.'},
+  {id:'L-24',from:'ACC-1',to:'IOT-08',hop:'FIELD',medium:'lora',proto:'lorawan',client:'IOT-08',server:'EDG-4',
+   c:{kex:'AES-128 (OTAA)',sig:'AES-CMAC'},note:'LoRaWAN 1.0.x OTAA join; no public-key crypto.'},
+  {id:'L-25',from:'ACC-4',to:'IOT-09',hop:'FIELD',medium:'pc5',proto:'v2x',client:'IOT-09',
+   c:{kex:'none (broadcast)',sig:'ECDSA-P256'},note:'IEEE 1609.2 signed broadcast; authenticity only, no confidentiality.'},
+  {id:'L-26',from:'ACC-2',to:'IOT-10',hop:'FIELD',medium:'lora',proto:'lorawan',client:'IOT-10',server:'EDG-5',
+   c:{kex:'AES-128 (OTAA)',sig:'AES-CMAC'},note:'Battery sensor; joins rarely.'}
+];
+
+// =====================================================================================
+// 5. STATE
+// =====================================================================================
+const state = {mode:0, pqSet:'auto', extraLoss:0, failed:new Set(), caps:{}, selNode:null, selLink:null, tab:'overview',
+  resume:false, cookie:true, fleet:{}, mosca:{shelf:'', migr:''}, measured:[], q:'', showAlg:true};
+const N = id => nodes.find(n=>n.id===id);
+const L = id => links.find(l=>l.id===id);
+const fmtB = b => b>=1048576 ? (b/1048576).toFixed(2)+' MB' : b>=1024 ? (b/1024).toFixed(1)+' KB' : Math.round(b)+' B';
+const fmtMs = ms => ms>=3.6e6 ? (ms/3.6e6).toFixed(1)+' h' : ms>=10000 ? (ms/1000).toFixed(1)+' s' : ms>=100 ? Math.round(ms)+' ms' : ms.toFixed(1)+' ms';
+const cite = (...ids) => ids.filter(Boolean).map(i=>`<span class="src" data-src="${i}" title="${SRC[i]?SRC[i].t.replace(/"/g,'&quot;'):''}">[${i}]</span>`).join('');
+const MTU = {ip:1500, nbiot:1280}; // [S] IEEE 802.3 Ethernet MTU; RFC 8200 IPv6 minimum MTU (NB-IoT)
+
+// =====================================================================================
+// 6. MODEL
+// =====================================================================================
+function linkLevel(link){
+  let lv = state.mode;
+  for (const id of [link.from, link.to, link.client, link.server]) if (id && state.caps[id] != null) lv = Math.min(lv, state.caps[id]);
+  return lv;
+}
+function pqParams(link){
+  if (state.pqSet==='cnsa') return {kem:1024,dsa:87};
+  if (state.pqSet==='cat1') return {kem:512,dsa:44};
+  if (state.pqSet==='cat3') return {kem:768,dsa:65};
+  return link.constrained ? {kem:512,dsa:44} : {kem:768,dsa:65};
+}
+function suiteFor(link){
+  const lv = linkLevel(link), pp = pqParams(link), ck = link.c.kex, cs = link.c.sig;
+  let kexName = ck, sigName = cs, sig = SIG[cs], ikeExtra = null;
+  if (link.proto==='ike') {
+    if (lv===1 || lv===2) ikeExtra = 'ML-KEM-'+(pp.kem===1024?1024:768);
+    if (lv===3) kexName = 'ML-KEM-'+pp.kem;
+  } else if (link.proto==='tls' || link.proto==='dtls') {
+    if (lv===1 || lv===2) kexName = (state.pqSet==='cnsa' || ck==='ECDHE-P384') ? 'SecP384r1MLKEM1024' : (ck==='X25519' ? 'X25519MLKEM768' : 'SecP256r1MLKEM768');
+    if (lv===3) kexName = 'ML-KEM-'+pp.kem;
+  }
+  if (lv===2 && SIG[cs] && link.proto!=='lorawan' && link.proto!=='v2x') { sig = compositeSig(pp.dsa, cs); sigName = `${sig.name} (composite)`; }
+  if (lv===3 && link.proto!=='lorawan' && link.proto!=='v2x') { sigName = 'ML-DSA-'+pp.dsa; sig = SIG[sigName]; }
+  const kex = KEX[kexName] || null;
+  const kexPQ = lv>=1 && link.proto!=='lorawan' && link.proto!=='v2x';
+  const sigPQ = lv>=2 && link.proto!=='lorawan';
+  return {lv, pp, kexName, kex, sigName, sig, ikeExtra, kexPQ, sigPQ,
+          kemLevel: kexPQ ? (ikeExtra ? +ikeExtra.split('-')[2] : kex && kex.kem) : null, dsaLevel: lv>=2 ? pp.dsa : null};
+}
+
+function withOvh(o, fn){ const keep = CERT_OVH.c; CERT_OVH.c = o; try { return fn(); } finally { CERT_OVH.c = keep; } }
+function bytesFor(link, s){
+  const resumed = state.resume && (link.proto==='tls' || link.proto==='dtls');
+  if (link.proto==='tls' || link.proto==='dtls') {
+    let C = TLS.chFrame + s.kex.c + clientFlight2(s.sig, link.chain, link.mutual && !resumed);
+    let S = serverFlight(s.kex.s, s.sig, link.chain, !resumed);
+    if (link.proto==='dtls') { // RFC 9147 headers on every datagram
+      const pl = (MEDIA[link.medium].kind==='nbiot' ? MTU.nbiot : MTU.ip) - 28 - DTLS_EXTRA_PER_DGRAM;
+      C += Math.ceil(C/pl)*DTLS_EXTRA_PER_DGRAM; S += Math.ceil(S/pl)*DTLS_EXTRA_PER_DGRAM;
+    }
+    return {C, S, resumed};
+  }
+  if (link.proto==='ike') {
+    const cert = s.sig.pk + s.sig.sig + CERT_OVH.c, auth = IKE.auth + cert + s.sig.sig;
+    const iI = s.ikeExtra ? IKE.inter + KEX[s.ikeExtra].c : 0, iR = s.ikeExtra ? IKE.inter + KEX[s.ikeExtra].s : 0;
+    return {C: IKE.saInitI + s.kex.c + iI + auth, S: IKE.saInitR + s.kex.s + iR + auth, saInitC: IKE.saInitI + s.kex.c, saInitS: IKE.saInitR + s.kex.s, auth};
+  }
+  return {C:0,S:0};
+}
+
+function clientCycles(kem, dsa, nVer, mutual, variant){
+  let c = 0;
+  if (kem) { const k = PQM4.kem[kem][variant]; c += k.kg + k.dec; }
+  if (dsa) { const d = PQM4.dsa[dsa][variant]; c += d.ver*nVer + (mutual ? d.sign : 0); }
+  return c;
+}
+function clientUs(prof, kem, dsa, nVer, mutual){ // measured per-op µs (pi4)
+  let u = 0;
+  if (kem) { const k = prof.opsUs.kem[kem]; u += k.kg + k.dec; }
+  if (dsa) { const d = prof.opsUs.dsa[dsa]; u += d.ver*nVer + (mutual ? d.sign : 0); }
+  return u;
+}
+function clientStackPeak(kem, dsa, mutual, variant){
+  let st = 0;
+  if (kem) st = Math.max(st, PQM4.kem[kem][variant].st[0], PQM4.kem[kem][variant].st[2]);
+  if (dsa) { const d = PQM4.dsa[dsa][variant].st; st = Math.max(st, d[2], mutual ? d[1] : 0); }
+  return st;
+}
+
+function computeSide(nodeId, role, link, s, bytes){
+  const node = N(nodeId), prof = PROFILES[node.prof];
+  if (!prof) return {ms:0, method:'n/a', cls:'-'};
+  const resumed = bytes.resumed;
+  if (prof.kind==='fixed') {
+    const ms = (s.kexPQ || s.sigPQ) ? prof.pq : prof.classical;
+    return {ms, method:`measured x86 server CPU per handshake (${(s.kexPQ||s.sigPQ)?'hybrid/PQ':'classical'}) ${node.exact?'':'— this device is not the measured CPU'}`, cls: node.tier==='CLOUD'||node.id==='EDG-5'?'P':'P', src:prof.src, profLabel:prof.label, energy:null};
+  }
+  const scale = (prof.clock && node.clock) ? prof.clock / node.clock : 1;
+  const nVer = resumed ? 0 : link.chain + 1;
+  const mutual = resumed ? false : (role==='client' ? link.mutual : true);
+  const kem = s.kemLevel, dsa = resumed ? null : s.dsaLevel;
+  const classicalKey = (s.kex && s.kex.curve==='X25519' && prof.meas.cx!=null) ? 'cx' : 'c';
+  const delta = (k1,d1,k2,d2,variant) => prof.opsUs
+      ? (clientUs(prof,k1,d1,nVer,mutual) - clientUs(prof,k2,d2,nVer,mutual))/1000
+      : (clientCycles(k1,d1,nVer,mutual,variant) - clientCycles(k2,d2,nVer,mutual,variant))/prof.effHz*1000;
+
+  // memory (MCU clients)
+  let variant = 'speed', ramNeed = null, ramPct = null, oom = false, ramNote = '';
+  const isMcu = node.ramKB && node.ramKB <= 2048;
+  if (isMcu && role==='client') {
+    ramNeed = TLS_STACK_HEAP + clientStackPeak(kem, dsa, mutual, 'speed') + bytes.S;
+    if (ramNeed > node.ramKB*1024) { variant='stack'; ramNeed = TLS_STACK_HEAP + clientStackPeak(kem, dsa, mutual, 'stack') + bytes.S; if (ramNeed > node.ramKB*1024) oom = true; }
+    ramPct = ramNeed/(node.ramKB*1024)*100;
+    if (node.prof==='picow') ramNote = 'Model counts TLS heap (S47) + crypto stack (S4) + buffered flight only — not the Wi-Fi driver/IP stack. The measured on-board result (S7) decides pass/fail.';
+  }
+
+  let ms, method, measuredKey = null, timeCls;
+  if (s.lv===0) { measuredKey = classicalKey; ms = prof.meas[classicalKey]; method = 'measured full handshake'; }
+  else if (s.lv===1) { ms = prof.meas[classicalKey] + delta(kem,null,null,null,variant); method = 'measured classical handshake + measured/benchmarked ML-KEM op time'; }
+  else if (s.lv===2) { ms = prof.meas[classicalKey] + delta(kem,dsa,null,null,variant); method = 'measured classical handshake + ML-KEM and ML-DSA op times (composite = both)'; }
+  else {
+    const key = `${kem}/${dsa||44}`;
+    if (!resumed && prof.meas[key]!=null) { measuredKey = key; ms = prof.meas[key]; method = 'measured full handshake'; }
+    else {
+      let best=null, bd=Infinity;
+      Object.keys(prof.meas).filter(k=>k.includes('/')).forEach(k=>{ const [a,b]=k.split('/').map(Number); const d=Math.abs(delta(kem,dsa,a,b,'speed')); if(d<bd){bd=d;best=k;} });
+      const [a,b] = best.split('/').map(Number);
+      ms = prof.meas[best] + delta(kem,dsa,a,b,'speed');
+      method = `measured ${best} handshake + op-time difference`;
+    }
+    if (prof.oom && prof.oom.includes(key) && !resumed) { oom = true; method += ' · ran out of memory on real hardware (S7)'; }
+  }
+  if (variant==='stack' && !prof.opsUs) ms += (clientCycles(kem,dsa,nVer,mutual,'stack') - clientCycles(kem,dsa,nVer,mutual,'speed'))/prof.effHz*1000;
+  let untested = false;
+  if ((s.lv===1||s.lv===2) && prof.oom && kem && prof.oom.some(k=>k.startsWith(kem+'/'))) { untested = true; method += ` · not tested on hardware; pure ML-KEM-${kem} configs ran out of memory (S7)`; }
+  ms *= scale;
+  if (scale!==1) method += ` · scaled ×${scale.toFixed(2)} to ${(node.clock/1e6)|0} MHz`;
+  timeCls = node.exact ? (measuredKey && scale===1 ? 'M' : 'D') : 'P';
+  if (link.proto==='ike') { timeCls = 'P'; method += ' · TLS handshake measurement used for IKEv2 (same KEM/signature operations)'; }
+  if (role==='server') method = 'server side, using client-side measurement as upper bound: ' + method;
+
+  // energy (measured only; null if not measured)
+  let energy = null, energyCls = null;
+  if (prof.energy && role==='client' && !resumed) {
+    const tbl = prof.energy[(link.mutual && prof.energy.mut) ? 'mut' : 'uni'];
+    const ek = s.lv===0 ? classicalKey : s.lv===3 ? `${kem}/${s.dsaLevel}` : null;
+    if (ek && tbl[ek]!=null) { energy = tbl[ek]; energyCls = node.exact ? 'M' : 'P'; }
+  }
+  return {ms, method, variant, ramNeed, ramPct, ramNote, oom, untested, src: prof.src, profLabel: prof.label, effNote: prof.effNote, cls: timeCls, energy, energyCls};
+}
+
+function linkTime(link, s, b, m, which){
+  const tcp = link.proto==='tls';
+  const mtu = m.kind==='nbiot' ? MTU.nbiot : MTU.ip;
+  const payload = tcp ? mtu - 40 : mtu - 28;
+  const frames = Math.ceil(b.C/payload) + Math.ceil(b.S/payload);
+  let rtts = link.proto==='dtls' ? 1 + (state.cookie ? 1 : 0) : 2;
+  if (s.ikeExtra) rtts += 1;
+  const cwnd = tcp && b.S > INITCWND*payload; if (cwnd) rtts += 1;
+  let rtt, ser;
+  if (m.kind==='nbiot') { rtt = which==='lo' ? 0 : 2*m.p80; ser = b.C*8/m.ul + b.S*8/m.dl; }
+  else if (m.kind==='wifi') { rtt = 0; ser = 0; }
+  else { rtt = mediaRtt(m, which); ser = (b.C+b.S)*8/m.kbps; }
+  const p = Math.min(0.5, state.extraLoss/100);
+  const lossPen = (1 - Math.pow(1-p, frames)) * RTO_MS;
+  return {frames, payload, rtts, rtt, ser, lossPen, p, cwnd};
+}
+
+function evalLink(link){
+  const s = suiteFor(link), m = MEDIA[link.medium], down = isLinkDown(link);
+  const r = {link, s, m, down, flags:[], posture:'', postureCls:''};
+  if (link.proto==='lorawan') {
+    const up = loraToA(LORA.joinReq), dn = loraToA(LORA.joinAcc);
+    r.bytes = {C:LORA.joinReq, S:LORA.joinAcc}; r.frames = 2;
+    r.total = up + LORA.joinDelay + dn; r.totalLo = r.totalHi = r.total;
+    const fr = Math.ceil(1184/LORA.maxPL) + Math.ceil(1088/LORA.maxPL), per = loraToA(LORA.maxPL+LORA.hdr);
+    r.hypo = {frames:fr, ms: fr*per/LORA.duty};
+    r.flags.push({t:'No public-key handshake', c:''});
+    r.flags.push({t:`An ML-KEM-768 exchange would need ${fr} frames ≈ ${fmtMs(r.hypo.ms)} at 1% duty cycle`, c:'w'});
+    r.suiteText = 'AES-128 root key (OTAA) · AES-CMAC'; r.qs = 'sym';
+    return r;
+  }
+  if (link.proto==='v2x') {
+    const lv = s.lv; let sigB, name;
+    if (lv<=1) { sigB = 64; name = 'ECDSA-P256'; } else if (lv===2) { sigB = 64+666; name = 'ECDSA-P256 + Falcon-512'; } else { sigB = 666; name = 'Falcon-512 (FN-DSA, draft FIPS 206)'; }
+    r.bytes = {C:sigB, S:0}; r.frames = 1; r.total = null;
+    r.suiteText = name; r.qs = lv>=2 ? 'pq' : 'classical-auth';
+    r.flags.push({t:'ML-DSA-44 (2,420 B) does not fit the PC5 transport block (S21)', c: lv>=2 ? 'w' : ''});
+    return r;
+  }
+  const b = bytesFor(link, s);
+  const bLo = withOvh(CERT_OVH.lo, ()=>bytesFor(link, s)), bHi = withOvh(CERT_OVH.hi, ()=>bytesFor(link, s));
+  r.bytes = b; r.bytesLo = bLo.C+bLo.S; r.bytesHi = bHi.C+bHi.S;
+  const tC = linkTime(link, s, b, m, 'c'), tLo = linkTime(link, s, bLo, m, 'lo'), tHi = linkTime(link, s, bHi, m, 'hi');
+  r.frames = tC.frames; r.net = tC;
+  const cid = link.client, sid = link.server || (link.client===link.from ? link.to : link.from);
+  r.cc = computeSide(cid, 'client', link, s, b);
+  r.cs = computeSide(sid, 'server', link, s, b);
+  const tot = t => t.rtts*t.rtt + t.ser + r.cc.ms + r.cs.ms + t.lossPen;
+  r.total = tot(tC); r.totalLo = tot(tLo); r.totalHi = tot(tHi);
+  if (s.ikeExtra) r.flags.push({t:'+1 round trip: IKE_INTERMEDIATE (RFC 9370)', c:''});
+  if (link.proto==='ike') {
+    if (b.saInitC > MTU.ip-28 || b.saInitS > MTU.ip-28) r.flags.push({t:'IKE_SA_INIT larger than MTU → IP fragmentation (RFC 7383 cannot split it)', c:'c'});
+    if (b.auth > MTU.ip-28) r.flags.push({t:`IKE_AUTH split into ${Math.ceil(b.auth/(MTU.ip-60))} RFC 7383 fragments`, c:'w'});
+  }
+  if (tC.cwnd) r.flags.push({t:`Server reply ${fmtB(b.S)} > TCP initial window (10 segments) → +1 round trip`, c:'w'});
+  if (link.proto==='dtls' && tC.frames>2) r.flags.push({t:`DTLS handshake split into ${tC.frames} datagrams`, c: tC.frames>6?'w':''});
+  if (b.resumed) r.flags.push({t:'Session resumption: no certificates or signatures sent', c:''});
+  if (tC.p >= 0.03 && tC.frames > 4) r.flags.push({t:`${(tC.p*100).toFixed(1)}% loss × ${tC.frames} packets (S8 regime)`, c:'c'});
+  if (r.cc.oom) r.flags.push({t:`Out of memory on ${N(cid).sub}`, c:'c'});
+  else if (r.cc.untested) r.flags.push({t:'Not tested on this board; similar ML-KEM configs ran out of memory (S7)', c:'w'});
+  if (!r.cc.oom && r.cc.variant==='stack') r.flags.push({t:'RAM-limited: uses pqm4 low-stack variant (slower)', c:'w'});
+  if (r.cc.ramPct!=null && !r.cc.oom && r.cc.ramPct > 70) r.flags.push({t:`Client RAM ${r.cc.ramPct.toFixed(0)}%`, c:'w'});
+  if (link.id==='L-20' && s.lv>=1) r.flags.push({t:'Not in today’s OCPP-certified charger cipher suites (S22)', c:'w'});
+  if (s.lv===2) r.flags.push({t:'Composite certificate pairing per RFC 10073 (S15)', c:''});
+  if (m.kind==='nbiot') r.flags.push({t:'NB-IoT time shown as 80th-percentile bound (S49)', c:''});
+  r.suiteText = s.kexName + (s.ikeExtra ? ' + ' + s.ikeExtra : '') + ' · ' + (b.resumed ? 'PSK resumption' : s.sigName);
+  r.qs = !s.kexPQ ? 'hndl' : !s.sigPQ ? 'kex' : 'pq';
+  return r;
+}
+
+// ---------- reachability / failover ----------
+function isNodeDown(id){ return state.failed.has(id); }
+function isLinkDown(link){ return isNodeDown(link.from) || isNodeDown(link.to); }
+function reachableToCloud(){
+  const adj = {}; nodes.forEach(n=>adj[n.id]=[]);
+  links.forEach(l=>{ if(!isLinkDown(l)){ adj[l.from].push(l.to); adj[l.to].push(l.from);} });
+  const seen = new Set(), q = ['CLD-1','CLD-2'].filter(c=>!isNodeDown(c)); q.forEach(c=>seen.add(c));
+  while(q.length){ const u=q.shift(); for(const v of adj[u]) if(!seen.has(v) && !isNodeDown(v)){seen.add(v);q.push(v);} }
+  return seen;
+}
+function failoverReport(){
+  const reach = reachableToCloud();
+  const isolated = nodes.filter(n=>!reach.has(n.id) && !isNodeDown(n.id)).map(n=>n.id);
+  const reroutes = [];
+  nodes.filter(n=>n.tier==='EDGE' && n.primary && isNodeDown(n.primary) && reach.has(n.id)).forEach(n=>{
+    const alt = links.find(l=>(l.from===n.id||l.to===n.id) && l.hop==='CORE-EDGE' && !isLinkDown(l));
+    if (alt) reroutes.push({edge:n.id, link:alt, ev:evalLink(alt)});
+  });
+  return {reach, isolated, reroutes};
+}
+calibrate();
+// =====================================================================================
+// 7. USER INTERFACE
+// =====================================================================================
+let EVALS = [];
+function recompute(){ EVALS = links.map(evalLink); }
+
+const MODE_UI = [
+  {t:'Today',                  d:'RSA / elliptic-curve only — what city networks run now.',            c:'#f59e0b'},
+  {t:'Hybrid encryption',      d:'Classical + ML-KEM key exchange — what the web runs now.',            c:'#2dd4bf'},
+  {t:'Hybrid + PQ certificates',d:'Adds ML-DSA identity certificates — the largest messages.',         c:'#818cf8'},
+  {t:'Fully post-quantum',     d:'Only ML-KEM + ML-DSA (NIST FIPS 203 / 204).',                         c:'#10b981'}
+];
+const ST = {
+  safe:{t:'Quantum-safe',   c:'#10b981', i:'✓'},
+  part:{t:'Partly safe',    c:'#2dd4bf', i:'◐'},
+  risk:{t:'Exposed',        c:'#f59e0b', i:'!'},
+  fail:{t:'Won’t fit in memory', c:'#f43f5e', i:'✕'},
+  na:  {t:'Not affected',   c:'#94a3b8', i:'●'},
+  off: {t:'Offline',        c:'#64748b', i:'✕'}
+};
+const RANK = {fail:5, risk:4, part:3, safe:2, na:1, off:0};
+const ICON = {'CLD-1':'☁️','CLD-2':'☁️','PKI-1':'🔐','RTR-1':'🔀','RTR-2':'🔀','EDG-1':'🖥️','EDG-2':'🖥️','EDG-3':'🖥️','EDG-4':'🖥️','EDG-5':'🖥️',
+  'ACC-1':'📡','ACC-2':'📡','ACC-3':'🗼','ACC-4':'📶','IOT-01':'📷','IOT-02':'🚦','IOT-03':'⚡','IOT-04':'🔌','IOT-05':'🎥','IOT-06':'🆘','IOT-07':'🍃','IOT-08':'🚰','IOT-09':'🚌','IOT-10':'🛤️'};
+const TIERNAME = {CLOUD:'Cloud & trust',PKI:'Cloud & trust',CORE:'Core network',EDGE:'Edge computers',ACCESS:'Access points',IOT:'Field devices'};
+
+function statusOf(e){
+  if (e.down) return 'off';
+  if (e.cc && e.cc.oom) return 'fail';
+  if (e.qs==='hndl' || e.qs==='classical-auth') return 'risk';
+  if (e.qs==='kex') return 'part';
+  if (e.qs==='pq') return 'safe';
+  return 'na';
+}
+function why(e){
+  const s = statusOf(e);
+  if (s==='off') return 'One end of this connection is offline.';
+  if (s==='fail') return `${N(e.link.client).label} runs out of RAM while setting up the connection.`;
+  if (e.qs==='classical-auth') return 'Messages are signed with ECDSA — a quantum computer could forge them.';
+  if (s==='risk') return 'Traffic recorded today could be decrypted later by a quantum computer.';
+  if (s==='part') return 'Traffic is protected. Identity certificates are still classical.';
+  if (s==='safe') return 'Encryption and identity checks are both post-quantum.';
+  return 'Uses only shared AES-128 keys — quantum computers don’t break this.';
+}
+const chip = s => `<span class="chip" style="background:${ST[s].c}22;color:${ST[s].c}">${ST[s].i} ${ST[s].t}</span>`;
+function nodeStatus(id){
+  if (isNodeDown(id)) return 'off';
+  let best = null;
+  EVALS.filter(e=>[e.link.from,e.link.to,e.link.client,e.link.server].includes(id)).forEach(e=>{
+    const s = statusOf(e); if (!best || RANK[s]>RANK[best]) best = s;
+  });
+  return best || 'na';
+}
+const sizeOf = e => e.link.proto==='v2x' ? fmtB(e.bytes.C)+' per message' : fmtB(e.bytes.C+e.bytes.S);
+const timeOf = e => e.down ? '—' : (e.total==null ? 'broadcast' : fmtMs(e.total));
+
+// ---------------- mode stepper ----------------
+function renderModes(){
+  document.getElementById('modes').innerHTML = MODE_UI.map((m,i)=>`
+    <button class="mode ${state.mode===i?'on':''}" data-l="${i}" style="--mc:${m.c}">
+      <span class="num">${i+1}</span>
+      <span><span class="tt">${m.t}</span><span class="dd" style="display:block">${m.d}</span>${state.mode===i && typeof EVALS!=='undefined' && EVALS.length?`<span class="alg">${shortCombos().slice(0,2).map(([k,n])=>`${k} <i>(${n} links)</i>`).join('<br>')}</span>`:''}</span>
+    </button>`).join('');
+}
+
+
+// ---------------- algorithm names (what actually runs on each link) ----------------
+function algOf(e){
+  if (e.link.proto==='lorawan') return {kex:'AES-128 shared keys (no public-key exchange)', sig:'AES-CMAC', combo:'LoRaWAN: AES-128 only'};
+  if (e.link.proto==='v2x') return {kex:'— (broadcast, no key exchange)', sig:e.suiteText, combo:'V2X: '+e.suiteText};
+  const s = e.s, kex = s.ikeExtra ? `${s.kexName} + ${s.ikeExtra}` : s.kexName, sig = s.sigName.replace(' (composite)',' (composite)');
+  return {kex, sig, combo:`${kex} · ${sig}`};
+}
+function shortCombos(){
+  const c = {}; EVALS.filter(e=>!['lorawan','v2x'].includes(e.link.proto)).forEach(e=>{ const p=algPill(e), k=`${p.a} · ${p.b}`; c[k]=(c[k]||0)+1; });
+  return Object.entries(c).sort((a,b)=>b[1]-a[1]);
+}
+function algCombos(){
+  const c = {}; EVALS.forEach(e=>{ const a=algOf(e).combo; c[a]=(c[a]||0)+1; });
+  return Object.entries(c).sort((a,b)=>b[1]-a[1]);
+}
+
+
+function shortKex(k){
+  return k.replace('ECDHE-P384 + ML-KEM-','P-384+MLKEM').replace('ECDHE-P256 + ML-KEM-','P-256+MLKEM')
+          .replace('SecP256r1MLKEM768','P-256+MLKEM768').replace('SecP384r1MLKEM1024','P-384+MLKEM1024')
+          .replace('X25519MLKEM768','X25519+MLKEM768').replace('ECDHE-','ECDH ').replace(/^ML-KEM-/,'ML-KEM-');
+}
+function shortSig(s){
+  const m = s.match(/^MLDSA(\d+)-(ECDSA|RSA)/); if (m) return `MLDSA${m[1]}+${m[2]}`;
+  return s.replace(' (FN-DSA, draft FIPS 206)','').replace('ECDSA-P256 + Falcon-512','ECDSA+Falcon-512').replace('ECDSA-P','ECDSA P-');
+}
+function algPill(e){
+  if (e.link.proto==='lorawan') return {a:'AES-128', b:'no public key', k:'na'};
+  if (e.link.proto==='v2x') return {a:'V2X signature', b:shortSig(e.suiteText), k:e.s.lv>=2?'pq':'cl'};
+  const s=e.s, kex = shortKex(s.ikeExtra ? `${s.kexName} + ${s.ikeExtra}` : s.kexName), sig = shortSig(s.sigName);
+  return {a:kex, b:sig, k: s.sigPQ ? 'pq' : s.kexPQ ? 'hy' : 'cl'};
+}
+const PILL_C = {cl:'#f59e0b', hy:'#2dd4bf', pq:'#10b981', na:'#94a3b8'};
+
+// ---------------- map (SVG, crisp at any resolution) ----------------
+const TY = {CLOUD:105,PKI:105,CORE:262,EDGE:420,ACCESS:578,IOT:742};
+const RR = {CLOUD:30,PKI:28,CORE:28,EDGE:28,ACCESS:24,IOT:24};
+const PX = n => ({x: 95 + n.x*1430, y: TY[n.tier]});
+const ALG_T = {'L-04':0.8,'L-05':0.8,'L-07':0.6,'L-08':0.6,'L-09':0.6,'L-10':0.6,'L-11':0.6,'L-12':0.6};
+const ALG_DY = {'L-01':-52};
+const ALG_UNDER = {}; // link id -> lower node with a single uplink
+
+const BANDS = [['CLOUD & TRUST',35,140],['CORE NETWORK',192,140],['EDGE COMPUTERS',350,140],['ACCESS POINTS',508,140],['FIELD DEVICES',666,190]];
+let packets = [];
+
+function fillAlgUnder(){
+  if (Object.keys(ALG_UNDER).length) return;
+  const up = {}; links.forEach(l=>{ const lo = ['ACCESS','IOT'].includes(N(l.to).tier) ? l.to : null; if (lo) (up[lo]=up[lo]||[]).push(l.id); });
+  Object.entries(up).forEach(([n,ids])=>{ if (ids.length===1) ALG_UNDER[ids[0]] = n; });
+}
+function renderMap(){
+  fillAlgUnder();
+  const svg = document.getElementById('map');
+  const reach = reachableToCloud();
+  const sel = state.selNode, selL = state.selLink;
+  const related = e => sel ? [e.link.from,e.link.to,e.link.client,e.link.server].includes(sel) : selL ? e.link.id===selL : true;
+  let h = `<defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs>`;
+  BANDS.forEach(([t,y,hh])=>{
+    h += `<rect x="12" y="${y}" width="1576" height="${hh}" rx="14" fill="rgba(30,41,59,.28)" stroke="rgba(71,85,105,.25)"/>
+          <text class="tier" x="30" y="${y+24}">${t}</text>`;
+  });
+  // links
+  EVALS.forEach(e=>{
+    const l=e.link, a=PX(N(l.from)), b=PX(N(l.to)), s=statusOf(e);
+    const w = l.proto==='v2x' ? 2.5 : Math.max(2.5, Math.min(9, (e.bytes.C+e.bytes.S)/3500 + 2));
+    const dim = (sel||selL) && !related(e);
+    const dash = (e.down || l.proto==='v2x') ? 'stroke-dasharray="7 7"' : '';
+    h += `<line class="lk ${dim?'dim':''}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${ST[s].c}" stroke-width="${w}" stroke-opacity="${dim?1:.85}" ${dash}/>`;
+    h += `<line class="lk-hit" data-link="${l.id}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;
+  });
+  // selected link labels
+  EVALS.filter(e=>(sel||selL) && related(e)).forEach(e=>{
+    const a=PX(N(e.link.from)), b=PX(N(e.link.to)), mx=(a.x+b.x)/2, my=(a.y+b.y)/2, t=e.down?'offline':sizeOf(e).replace(' per message','/msg');
+    const w = t.length*8+18;
+    h += `<g pointer-events="none"><rect x="${mx-w/2}" y="${my-13}" width="${w}" height="26" rx="13" fill="#0b1222" stroke="${ST[statusOf(e)].c}"/>
+          <text x="${mx}" y="${my+5}" text-anchor="middle" font-size="13" font-weight="700" fill="#f8fafc">${t}</text></g>`;
+  });
+  h += `<g id="pk"></g>`;
+  // algorithm label on every connection (changes with the stage):
+  // device uplinks -> label under the device; backbone links -> label on the line
+  if (state.showAlg) EVALS.forEach(e=>{
+    const lowId = ALG_UNDER[e.link.id], rel = !(sel||selL) || related(e);
+    if (!rel) return;
+    let mx, my;
+    if (lowId) { const q=PX(N(lowId)); mx=q.x; my=q.y+RR[N(lowId).tier]+58; }
+    else { if (sel||selL) return; const a=PX(N(e.link.from)), b=PX(N(e.link.to)), t=ALG_T[e.link.id]??0.5;
+      mx=a.x+(b.x-a.x)*t; my=a.y+(b.y-a.y)*t+(ALG_DY[e.link.id]||0); }
+    const p=algPill(e), c=e.down?'#64748b':PILL_C[p.k], w=Math.max(p.a.length,p.b.length)*7.1+16;
+    h += `<g class="ap" data-link="${e.link.id}"><rect x="${mx-w/2}" y="${my-17}" width="${w}" height="34" rx="8" fill="#0b1222" fill-opacity=".94" stroke="${c}" stroke-width="1.5"/>
+      <text x="${mx}" y="${my-3}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${c}" font-family="ui-monospace,Consolas,monospace">${p.a}</text>
+      <text x="${mx}" y="${my+11}" text-anchor="middle" font-size="11" fill="#e2e8f0" font-family="ui-monospace,Consolas,monospace">${p.b}</text></g>`;
+  });
+
+  // nodes
+  nodes.forEach(n=>{
+    const {x,y}=PX(n), r=RR[n.tier], s=nodeStatus(n.id), down=isNodeDown(n.id), iso=!down && !reach.has(n.id);
+    const isSel = sel===n.id, dim = (sel && !isSel && !EVALS.some(e=>related(e) && [e.link.from,e.link.to].includes(n.id))) || (selL && !( [L(selL).from,L(selL).to].includes(n.id)));
+    const ring = down ? '#f43f5e' : iso ? '#f59e0b' : ST[s].c;
+    h += `<g class="nd ${dim?'dim':''}" data-node="${n.id}">
+      ${isSel?`<circle cx="${x}" cy="${y}" r="${r+10}" fill="${ring}" opacity=".35" filter="url(#glow)"/>`:''}
+      <circle cx="${x}" cy="${y}" r="${r}" fill="${down?'#3f0d1a':'#0f172a'}" stroke="${ring}" stroke-width="${isSel?4:3}"/>
+      <text x="${x}" y="${y+8}" text-anchor="middle" font-size="${r*0.85}">${ICON[n.id]||'•'}</text>
+      ${state.caps[n.id]!=null?`<circle cx="${x+r*.75}" cy="${y-r*.75}" r="7" fill="#f59e0b" stroke="#0b1222" stroke-width="2"/>`:''}
+      ${liveDot(n.id,x,y,r)}
+      <text class="n-label" x="${x}" y="${y+r+20}" text-anchor="middle">${n.label}</text>
+      <text class="n-sub" x="${x}" y="${y+r+37}" text-anchor="middle" ${iso||down?'fill="#fbbf24" font-weight="700"':''}>${down?'FAILED':iso?'CUT OFF FROM CLOUD':n.sub}</text>
+    </g>`;
+  });
+  svg.innerHTML = h;
+}
+
+function animate(){
+  const g = document.getElementById('pk');
+  if (g) {
+    if (Math.random() < 0.06) { const live = EVALS.filter(e=>!e.down); if (live.length) { const e = live[(Math.random()*live.length)|0]; packets.push({id:e.link.id,t:0,v:.008+Math.random()*.006,up:Math.random()>.3,hs:false}); } }
+    let h = '';
+    for (let i=packets.length-1;i>=0;i--){
+      const p=packets[i], e=EVALS.find(x=>x.link.id===p.id);
+      if (!e || e.down || (p.t+=p.v) >= 1) { packets.splice(i,1); continue; }
+      if ((state.selNode && ![e.link.from,e.link.to,e.link.client,e.link.server].includes(state.selNode)) || (state.selLink && e.link.id!==state.selLink)) continue;
+      const A=PX(N(p.up?e.link.to:e.link.from)), B=PX(N(p.up?e.link.from:e.link.to));
+      h += `<circle cx="${A.x+(B.x-A.x)*p.t}" cy="${A.y+(B.y-A.y)*p.t}" r="${p.hs?p.r:4}" fill="${p.hs?'#fde68a':'#7dd3fc'}" opacity=".95"/>`;
+    }
+    g.innerHTML = h;
+  }
+  requestAnimationFrame(animate);
+}
+function burst(){ EVALS.forEach(e=>{ if(!e.down) packets.push({id:e.link.id,t:0,v:.006,up:false,hs:true,r:Math.min(6.5,3+Math.log2(1+(e.bytes.C+e.bytes.S)/1500))}); }); }
+
+// ---------------- tooltip ----------------
+const tip = document.getElementById('tip'), wrap = document.getElementById('mapwrap');
+document.getElementById('map').addEventListener('mousemove', ev=>{
+  const t = ev.target.closest('[data-node],[data-link]');
+  if (!t) { tip.style.display='none'; return; }
+  let html;
+  if (t.dataset.node) { const n=N(t.dataset.node); html = `<b>${ICON[n.id]} ${n.label}</b><br>${n.spec.model}<br><span class="mut">CPU:</span> ${n.spec.cpu}<br><span class="mut">RAM:</span> ${n.spec.ram}`; }
+  else { const e=EVALS.find(x=>x.link.id===t.dataset.link); html = `<b>${N(e.link.from).label} ↔ ${N(e.link.to).label}</b><br>${chip(statusOf(e))}<br><span class="mut">Key exchange:</span> <b>${algOf(e).kex}</b><br><span class="mut">Identity:</span> <b>${algOf(e).sig}</b><br>${why(e)}<br><span class="mut">Handshake:</span> ${sizeOf(e)} · ${timeOf(e)}`; }
+  const r = wrap.getBoundingClientRect();
+  tip.innerHTML = html; tip.style.display='block';
+  tip.style.left = Math.min(ev.clientX - r.left + 16, r.width - 335) + 'px';
+  tip.style.top  = Math.min(ev.clientY - r.top + 16, r.height - 150) + 'px';
+});
+document.getElementById('map').addEventListener('mouseleave', ()=>tip.style.display='none');
+document.getElementById('map').addEventListener('click', ev=>{
+  const t = ev.target.closest('[data-node],[data-link]');
+  if (!t) { state.selNode=null; state.selLink=null; if(state.tab==='details') state.tab='overview'; refresh(); return; }
+  if (t.dataset.node) select('node', t.dataset.node); else select('link', t.dataset.link);
+});
+function select(kind, id){
+  state.selNode = kind==='node'?id:null; state.selLink = kind==='link'?id:null; state.tab='details'; refresh();
+}
+
+// ---------------- overview ----------------
+function metricsData(){
+  const live = EVALS.filter(e=>!e.down);
+  const pk = live.filter(e=>['hndl','kex','pq'].includes(e.qs));
+  const hs = pk.map(e=>e.bytes.C+e.bytes.S).sort((a,b)=>a-b);
+  const mx = hs.length ? hs[hs.length-1] : 0, med = hs.length ? hs[Math.floor(hs.length/2)] : 0;
+  const dev = live.filter(e=>e.link.hop==='FIELD' && e.total!=null && e.link.proto!=='lorawan');
+  const worst = dev.reduce((a,e)=>!a||e.total>a.total?e:a,null);
+  const mcu = live.filter(e=>e.cc && e.cc.ramPct!=null);
+  const oom = mcu.filter(e=>e.cc.oom);
+  const maxR = mcu.reduce((a,e)=>!a||e.cc.ramPct>a.cc.ramPct?e:a,null);
+  const frag = pk.filter(e=>e.flags.some(f=>/fragment|MTU|split into/.test(f.t)));
+  const rtt = pk.filter(e=>e.flags.some(f=>/initcwnd/.test(f.t)));
+  return {live, pk, med, mx, worst, oom, maxR, frag, rtt};
+}
+function renderOverview(){
+  const M = metricsData();
+  const counts = {}; Object.keys(ST).forEach(k=>counts[k]=0); EVALS.forEach(e=>counts[statusOf(e)]++);
+  const total = EVALS.length;
+  let lead;
+  if (counts.fail) lead = `<b style="color:var(--fail)">${counts.fail} device${counts.fail>1?'s':''} can’t connect</b> in this mode — ${counts.fail>1?'they run':'it runs'} out of memory.`;
+  else if (counts.risk) lead = `<b style="color:var(--risk)">${counts.risk} of ${total} connections are exposed:</b> traffic or signatures could be broken by a future quantum computer.`;
+  else if (counts.part) lead = `<b style="color:var(--part)">Traffic is protected,</b> but ${counts.part} connections still use classical identity certificates.`;
+  else lead = `<b style="color:var(--safe)">Every connection is quantum-safe</b> (LoRaWAN uses only AES keys and isn’t affected).`;
+
+  const fo = failoverReport();
+  let alert = '';
+  if (state.failed.size) alert = `<div class="alert"><b>⚡ Outage: ${[...state.failed].map(i=>N(i).label).join(', ')}</b><br>${fo.isolated.length?`Cut off from the cloud: ${fo.isolated.map(i=>N(i).label).join(', ')} (they only had one uplink).`:'No device was cut off.'}${fo.reroutes.length?`<br>Re-connected via the backup router: ${fo.reroutes.map(r=>`${N(r.edge).label} (${fmtB(r.ev.bytes.C+r.ev.bytes.S)} handshake, ${fmtMs(r.ev.total)})`).join(', ')}.`:''}</div>`;
+
+  const mcol = (bad,warn) => bad ? 'var(--fail)' : warn ? 'var(--risk)' : 'var(--safe)';
+  const w = M.worst;
+  const metrics = `
+    <div class="metrics">
+      <div class="metric" style="--mcol:${mcol(false, M.mx>15000)}"><div class="ml">Handshake size</div><div class="mv">${fmtB(M.mx)}</div><div class="ms">largest · typical ${fmtB(M.med)}</div></div>
+      <div class="metric" style="--mcol:${mcol(w&&w.total>5000, w&&w.total>1000)}"><div class="ml">Slowest device to connect</div><div class="mv">${w?fmtMs(w.total):'—'}</div><div class="ms">${w?N(w.link.client).label+' over '+MEDIA[w.link.medium].label:''}</div></div>
+      <div class="metric" style="--mcol:${mcol(M.oom.length, M.maxR&&M.maxR.cc.ramPct>70)}"><div class="ml">Small-device memory</div><div class="mv">${M.oom.length? M.oom.length+' out of memory' : (M.maxR? M.maxR.cc.ramPct.toFixed(0)+'% used':'—')}</div><div class="ms">${M.maxR?'worst: '+N(M.maxR.link.client).label+' ('+N(M.maxR.link.client).ramKB+' KB RAM)':''}</div></div>
+      <div class="metric" style="--mcol:${mcol(false, M.frag.length>3)}"><div class="ml">Messages split into many packets</div><div class="mv">${M.frag.length} links</div><div class="ms">${M.rtt.length} also need an extra round trip</div></div>
+    </div>`;
+
+  // issues
+  const iss = [];
+  M.oom.forEach(e=>iss.push({s:'fail',t:`${N(e.link.client).label} runs out of memory`,d:`${N(e.link.client).spec.model} has ${N(e.link.client).ramKB} KB RAM; needs ≈${(e.cc.ramNeed/1024).toFixed(0)} KB.`,l:e.link.id}));
+  if (counts.risk) { const ex = EVALS.filter(e=>statusOf(e)==='risk'); iss.push({s:'risk',t:`${ex.length} connections exposed to quantum attack`,d:'Switch to ② Hybrid encryption or higher to stop harvest-now-decrypt-later.',l:ex[0].link.id}); }
+  if (w && w.total>1000) iss.push({s:w.total>5000?'fail':'risk',t:`${N(w.link.client).label} takes ${fmtMs(w.total)} to connect`,d:`Slow radio (${MEDIA[w.link.medium].label}) × ${w.frames} packets. Bigger PQ messages make this worse.`,l:w.link.id});
+  const ike = M.frag.filter(e=>e.link.proto==='ike' && e.flags.some(f=>/IP fragmentation/.test(f.t)));
+  if (ike.length) iss.push({s:'risk',t:`${ike.length} router tunnels exceed the packet size`,d:'Pure ML-KEM in IKE_SA_INIT causes IP fragmentation; use hybrid (IKE_INTERMEDIATE) instead.',l:ike[0].link.id});
+  if (M.rtt.length) iss.push({s:'part',t:`${M.rtt.length} connections need an extra round trip`,d:'Certificate chains are larger than TCP’s first window (10 packets).',l:M.rtt[0].link.id});
+  const ocpp = EVALS.find(e=>e.link.id==='L-20' && e.s.lv>=1);
+  if (ocpp) iss.push({s:'part',t:'EV chargers aren’t certified for PQC yet',d:'Today’s OCPP-certified chargers list only ECDHE-ECDSA cipher suites.',l:'L-20'});
+  if (!iss.length) iss.push({s:'safe',t:'No problems found',d:'Try a harsher scenario below.',l:null});
+
+  const tries = [
+    ['Max strength (CNSA 2.0) in ④','try-cnsa'],['Add 5% packet loss','try-loss'],
+    ['Fail Core Router-01','try-fail'],['EV charger on old firmware','try-pin']
+  ].map(([t,a])=>`<button class="try" data-act="${a}">▶ ${t}</button>`).join('');
+
+  document.getElementById('pane').innerHTML = `
+    ${alert}
+    <h2>${['① ','② ','③ ','④ '][state.mode]}${MODE_UI[state.mode].t}</h2>
+    <p class="lead">${lead}</p>
+    <div class="bar">${['risk','fail','part','safe','na','off'].map(k=>counts[k]?`<div style="width:${counts[k]/total*100}%;background:${ST[k].c}" title="${ST[k].t}: ${counts[k]}"></div>`:'').join('')}</div>
+    <div class="bar-key">${['risk','fail','part','safe','na','off'].filter(k=>counts[k]).map(k=>`<span><i class="sq" style="background:${ST[k].c}"></i>${ST[k].t}: <b>${counts[k]}</b></span>`).join('')}</div>
+    <h3>Algorithms in use now</h3>
+    <table><tr><th>Key exchange · Identity (certificate)</th><th>Links</th></tr>${algCombos().map(([k,n])=>`<tr><td>${k}</td><td>${n}</td></tr>`).join('')}</table>
+    <h3>Key numbers</h3>${metrics}
+    <h3>What to look at</h3>
+    ${iss.slice(0,5).map(i=>`<div class="issue" ${i.l?`data-link="${i.l}"`:''}><span class="ic" style="background:${ST[i.s].c}22;color:${ST[i.s].c}">${ST[i.s].i}</span><span><b>${i.t}</b><small>${i.d}</small></span></div>`).join('')}
+    <h3>Try a scenario</h3><div class="tries">${tries}</div>`;
+}
+
+// ---------------- details ----------------
+function renderDetails(){
+  const pane = document.getElementById('pane');
+  if (state.selNode) {
+    const n = N(state.selNode), sp = n.spec, cap = state.caps[n.id];
+    const conn = EVALS.filter(e=>[e.link.from,e.link.to,e.link.client,e.link.server].includes(n.id));
+    pane.innerHTML = `
+      <h2>${ICON[n.id]} ${n.label}</h2>
+      <p style="margin-bottom:4px"><b>${sp.model}</b> ${cite(sp.src)}</p>
+      <p>${n.role}</p>
+      <div style="margin-top:8px">${chip(nodeStatus(n.id))} <span class="mut" style="margin-left:6px">${TIERNAME[n.tier]}</span></div>
+      <div class="specs">
+        <div class="spec"><span>CPU</span><b>${sp.cpu}</b></div>
+        <div class="spec"><span>RAM</span><b>${sp.ram}</b></div>
+        <div class="spec"><span>GPU / accelerator</span><b>${sp.gpu}</b></div>
+        <div class="spec"><span>Storage</span><b>${sp.storage}</b></div>
+        <div class="spec wide"><span>Crypto hardware</span><b>${sp.crypto}</b></div>
+        <div class="spec wide"><span>Software</span><b>${sp.os}${sp.ports?' · '+sp.ports:''}</b></div>
+        <div class="spec wide"><span>PQC support today</span><b>${n.pq}</b></div>
+      </div>
+      <div class="sel-actions">
+        <select id="capSel">
+          <option value="">Firmware: follows selected mode</option>
+          <option value="0" ${cap===0?'selected':''}>Firmware: old — ① Today only</option>
+          <option value="1" ${cap===1?'selected':''}>Firmware: up to ② Hybrid encryption</option>
+          <option value="2" ${cap===2?'selected':''}>Firmware: up to ③ Hybrid + PQ certs</option>
+        </select>
+        <button class="btn ${isNodeDown(n.id)?'danger':''}" id="failNode">${isNodeDown(n.id)?'↺ Restore device':'⚡ Fail this device'}</button>
+      </div>
+      <h3>Its connections</h3>
+      ${conn.map(rowHTML).join('')}
+      <details><summary>Benchmark used for this device</summary><p>${PROFILES[n.prof]?PROFILES[n.prof].label+' '+cite(...PROFILES[n.prof].src):'None needed — no public-key handshake on this device.'}</p></details>`;
+    document.getElementById('capSel').onchange = ev=>{ const v=ev.target.value; if(v==='') delete state.caps[n.id]; else state.caps[n.id]=+v; refresh(); };
+    document.getElementById('failNode').onclick = ()=>toggleFail(n.id);
+    return;
+  }
+  if (state.selLink) {
+    const e = EVALS.find(x=>x.link.id===state.selLink), l = e.link, s = e.s, st = statusOf(e);
+    let body = `<h2>${ICON[l.from]} ${N(l.from).label} ↔ ${ICON[l.to]} ${N(l.to).label}</h2>
+      <p class="mut">${l.id} · ${l.proto.toUpperCase()} over ${MEDIA[l.medium].label}</p>
+      <div style="margin:10px 0">${chip(st)}</div>
+      <p class="lead">${why(e)}</p>
+      <p style="margin-top:6px">${l.note}${s.lv<state.mode?' <span class="warn">This link is held back by a device on old firmware.</span>':''}</p>`;
+    if (l.proto==='lorawan') {
+      body += `<div class="kv"><div><span>Join messages</span><b>23 B + 33 B</b></div><div><span>Crypto</span><b>AES-128</b></div><div><span>Join time (SF12, Semtech formula)</span><b>${fmtMs(e.total)}</b></div><div><span>If ML-KEM-768 were added</span><b>${e.hypo.frames} frames · ${fmtMs(e.hypo.ms)}</b></div></div>
+        <details open><summary>Why LoRaWAN is different</summary><p>LoRaWAN devices use pre-shared 128-bit AES root keys ${cite('S19')} — there is no public-key handshake for a quantum computer to break. Time-on-air uses Semtech’s formula ${cite('S51')} and the EU868 1% duty cycle ${cite('S52')}; a published estimate gives 24 frames ≈ 1.8 h for one ML-KEM-768 key ${cite('S20')}. PQC belongs on the gateway’s backhaul, not the radio.</p></details>`;
+    } else if (l.proto==='v2x') {
+      body += `<div class="kv"><div><span>Signature bytes / message</span><b>${fmtB(e.bytes.C)}</b></div><div><span>Algorithm</span><b style="font-size:14px">${e.suiteText}</b></div><div><span>ECDSA P-256 signature</span><b>64 B</b></div><div><span>ML-DSA-44 signature</span><b>2,420 B ✕</b></div></div>
+        <details open><summary>Why V2X is different</summary><p>IEEE 1609.2 mandates ECDSA P-256 ${cite('S21')}. A 2026 study found only Falcon-512 fits the C-V2X transport block; ML-DSA does not ${cite('S21')}. Broadcasts have no key exchange, so the risk is forged messages, not decryption.</p></details>`;
+    } else {
+      body += `<div class="kv">
+          <div><span>Handshake size</span><b>${fmtB(e.bytes.C+e.bytes.S)}</b><small class="mut" style="display:block">range ${fmtB(e.bytesLo)} – ${fmtB(e.bytesHi)}</small></div>
+          <div><span>Set-up time${l.medium==='nbiot'?' (80th pct.)':''}</span><b>${timeOf(e)}</b><small class="mut" style="display:block">range ${fmtMs(e.totalLo)} – ${fmtMs(e.totalHi)}</small></div>
+          <div><span>Packets</span><b>${e.frames}</b></div>
+          <div><span>Device CPU time ${badge(e.cc.cls)}</span><b>${fmtMs(e.cc.ms)}</b></div>
+          <div style="grid-column:1/-1"><span>Device energy per handshake ${e.cc.energy!=null?badge(e.cc.energyCls):''}</span><b>${e.cc.energy!=null? e.cc.energy.toFixed(2)+' mJ' : '<span class="mut" style="font-size:14px">not measured for this configuration — no value shown</span>'}</b>${e.cc.energy!=null?`<small class="mut" style="display:block">CPU energy on the reference board; radio excluded ${cite(...(e.cc.src||[]))}</small>`:''}</div>
+        </div>
+        ${e.cc.ramPct!=null?`<div class="kv"><div style="grid-column:1/-1"><span>${N(l.client).label} memory (${N(l.client).ramKB} KB RAM) ${badge('D')}</span><b class="${e.cc.oom?'crit':e.cc.ramPct>70?'warn':'ok'}">${(e.cc.ramNeed/1024).toFixed(0)} KB modelled — ${e.cc.oom?'does not fit':e.cc.ramPct.toFixed(0)+'% used'}</b>${e.cc.ramNote?`<small class="mut" style="display:block">${e.cc.ramNote}</small>`:''}</div></div>`:''}
+        ${e.flags.length?`<div style="margin-top:10px">${e.flags.map(f=>`<span class="tag ${f.c}">${f.t}</span>`).join('')}</div>`:''}
+        <details open><summary>Where every number comes from</summary><ul>
+          <li>${badge('S')} <b>Key exchange</b> <code>${s.kexName}${s.ikeExtra?' + '+s.ikeExtra:''}</code>: ${s.kex.c} B / ${s.kex.s} B ${cite(s.kex.src)}</li>
+          <li>${badge('S')} <b>Signature</b> <code>${e.bytes.resumed?'none (PSK resumption)':s.sigName}</code>: public key ${s.sig.pk} B, signature ${s.sig.sig} B ${cite(s.sig.src)} · ${l.chain} cert(s) per side${l.mutual?', mutual':''}</li>
+          <li>${badge('D')} <b>X.509 overhead</b>: ${Math.round(CERT_OVH.c)} B per certificate (range ${Math.round(CERT_OVH.lo)}–${Math.round(CERT_OVH.hi)}), back-calculated from measured handshakes ${cite('S6')}</li>
+          <li>${badge('M')}${badge('S')} <b>Framing</b>: ClientHello/ServerHello measured ${cite('S26')}; other messages from ${l.proto==='ike'?'RFC 7296 '+cite('S56'):'RFC 8446 '+cite('S54')}${l.proto==='dtls'?' and RFC 9147 '+cite('S55'):''}</li>
+          <li>${badge(e.m.kind==='fibre'?'D':(e.m.cls||'M'))} <b>Network</b>: ${e.m.label} — ${e.m.kind==='fibre'?`${e.m.km} km ${badge('I')} × 4.9 µs/km ${cite('S57')} → RTT ${e.net.rtt.toFixed(2)} ms`:(e.m.note||'')+' '+cite(e.m.src)}</li>
+          <li>${badge('D')} <b>Time</b> = ${e.net.rtts} round trips × ${e.net.rtt.toFixed(2)} ms + ${fmtMs(e.net.ser)} transmit + ${fmtMs(e.cc.ms)} client CPU + ${fmtMs(e.cs.ms)} server CPU + ${fmtMs(e.net.lossPen)} loss delay (1 s RTO ${cite('S54')})</li>
+          <li>${badge(e.cc.cls)} <b>Client CPU</b>: ${e.cc.method}. Reference: ${e.cc.profLabel} ${cite(...(e.cc.src||[]))}${e.cc.effNote?' — '+e.cc.effNote:''}</li>
+          <li>${badge(e.cs.cls||'P')} <b>Server CPU</b>: ${fmtMs(e.cs.ms)} — ${e.cs.method} ${cite(...(e.cs.src||[]))}</li>
+        </ul></details>`;
+    }
+    pane.innerHTML = body;
+    return;
+  }
+  pane.innerHTML = `<h2>Nothing selected</h2><p>Click any device or line on the map to see its hardware and why it passes or fails.</p>`;
+}
+
+// ---------------- connections & devices ----------------
+function rowHTML(e){
+  const s = statusOf(e), l = e.link;
+  return `<div class="row ${state.selLink===l.id?'sel':''}" data-link="${l.id}">
+    <span class="stripe" style="background:${ST[s].c}"></span>
+    <div class="rm"><div class="rt">${N(l.from).label} ↔ ${N(l.to).label}</div><div class="rs">${ST[s].i} ${ST[s].t} · ${MEDIA[l.medium].label}</div></div>
+    <div class="rr">${timeOf(e)}<small>${sizeOf(e).replace(' per message','/msg')}</small></div></div>`;
+}
+function renderLinks(){
+  const q = (state.q||'').toLowerCase();
+  const order = EVALS.slice().sort((a,b)=>RANK[statusOf(b)]-RANK[statusOf(a)]);
+  const list = order.filter(e=>!q || `${N(e.link.from).label} ${N(e.link.to).label} ${N(e.link.from).sub} ${N(e.link.to).sub} ${ST[statusOf(e)].t} ${e.suiteText} ${e.link.proto}`.toLowerCase().includes(q));
+  document.getElementById('pane').innerHTML = `
+    <div class="search"><input id="q" placeholder="Search devices, status or algorithm…" value="${state.q||''}"></div>
+    <p class="mut" style="margin-bottom:8px">Sorted worst first · ${list.length} of ${EVALS.length}</p>
+    ${list.map(rowHTML).join('')}`;
+  const qi = document.getElementById('q'); qi.oninput = ev=>{ state.q = ev.target.value; renderLinks(); const n=document.getElementById('q'); n.focus(); n.setSelectionRange(n.value.length,n.value.length); };
+}
+function renderDevices(){
+  let h = '';
+  ['CLOUD','CORE','EDGE','ACCESS','IOT'].forEach(t=>{
+    const ns = nodes.filter(n=>n.tier===t || (t==='CLOUD' && n.tier==='PKI'));
+    h += `<div class="tierhead">${TIERNAME[t]}</div>`;
+    h += ns.map(n=>`<div class="dev" data-node="${n.id}"><span class="em">${ICON[n.id]}</span><div style="flex:1;min-width:0">
+      <b>${n.label}</b> ${chip(nodeStatus(n.id))}<div class="mut">${n.spec.model}</div>
+      <ul><li><span class="mut">CPU</span> ${n.spec.cpu}</li><li><span class="mut">RAM</span> ${n.spec.ram}</li><li><span class="mut">GPU</span> ${n.spec.gpu}</li></ul></div></div>`).join('');
+  });
+  document.getElementById('pane').innerHTML = h;
+}
+
+// ---------------- provenance badge ----------------
+const badge = c => c && CLS[c] ? `<span class="pv pv-${c}" title="${CLS[c]}">${CLS[c]}</span>` : '';
+
+// ---------------- City scale ----------------
+function fleetOf(id){ return state.fleet[id] || {count:1, perDay:1}; }
+function renderCity(){
+  const devLinks = EVALS.filter(e=>e.link.hop==='FIELD' && !e.down);
+  const rows = devLinks.map(e=>{
+    const id = e.link.client, n = N(id), f = fleetOf(id);
+    const bytesDay = (e.bytes.C+e.bytes.S) * f.count * f.perDay;
+    const eDay = e.cc && e.cc.energy!=null ? e.cc.energy * f.perDay : null;
+    return `<tr><td>${ICON[id]} <b>${n.label}</b><br><span class="mut">${n.sub}</span></td>
+      <td><input class="inp" type="number" min="0" data-fleet="${id}" data-k="count" value="${f.count}"></td>
+      <td><input class="inp" type="number" min="0" step="0.1" data-fleet="${id}" data-k="perDay" value="${f.perDay}"></td>
+      <td>${e.link.proto==='v2x'?'<span class="mut">broadcast</span>':fmtB(bytesDay)}</td>
+      <td>${eDay!=null? (eDay/1000).toFixed(3)+' J '+badge(e.cc.energyCls) : '<span class="mut">not measured</span>'}</td></tr>`;
+  }).join('');
+
+  // reconnect storm per terminating edge/access node
+  const byServer = {};
+  devLinks.filter(e=>e.cs).forEach(e=>{
+    const sid = e.link.server || (e.link.client===e.link.from ? e.link.to : e.link.from);
+    (byServer[sid] = byServer[sid] || []).push(e);
+  });
+  const storm = Object.entries(byServer).map(([sid, es])=>{
+    const n = N(sid), cores = n.cores;
+    const hs = es.reduce((a,e)=>a+fleetOf(e.link.client).count,0);
+    const cpu = es.reduce((a,e)=>a+fleetOf(e.link.client).count*e.cs.ms,0);
+    const t = cores ? cpu/cores : null;
+    return `<tr><td><b>${n.label}</b><br><span class="mut">${n.sub}${cores?` · ${cores} cores`:''}</span></td><td>${hs.toLocaleString()}</td>
+      <td>${t!=null?fmtMs(t)+' '+badge('D'):'<span class="mut">core count not published</span>'}</td></tr>`;
+  }).join('');
+  const tunnels = EVALS.filter(e=>e.link.proto==='ike' && [e.link.from,e.link.to].includes('RTR-1')).length;
+
+  const sh = parseFloat(state.mosca.shelf), mg = parseFloat(state.mosca.migr);
+  let mosca = '<p class="note">Enter both numbers to run the check.</p>';
+  if (!isNaN(sh) && !isNaN(mg)) {
+    const x = sh + mg;
+    mosca = `<p class="lead">Data must stay safe for <b>${x} years</b> from today (shelf-life ${sh} + migration ${mg}).</p>
+      <p>${x>=15?`<b style="color:var(--fail)">At risk:</b> experts put a quantum computer within 15 years at <b>51–70%</b> ${cite('S53')}.`:x>=10?`<b style="color:var(--risk)">At risk:</b> experts put a quantum computer within 10 years at <b>28–49%</b> ${cite('S53')}.`:`Below the 10-year horizon used in the expert survey ${cite('S53')}; the survey gives no estimate for shorter horizons here.`}</p>`;
+  }
+
+  document.getElementById('pane').innerHTML = `
+    <h2>City scale</h2>
+    <p class="note">${badge('I')} Fleet sizes and handshake rates describe <b>your study city</b>. They are inputs, not data: enter real values from the city or utility. Defaults are 1 device and 1 full handshake per day.</p>
+    <div class="tog"><input type="checkbox" id="resume" ${state.resume?'checked':''}> <label for="resume">Use TLS/DTLS session resumption (no certificates re-sent, RFC 8446 PSK) ${cite('S54')}</label></div>
+    <div class="tog"><input type="checkbox" id="cookie" ${state.cookie?'checked':''}> <label for="cookie">DTLS servers use a cookie round trip (RFC 9147) ${cite('S55')}</label></div>
+    <h3>Field fleet — traffic and energy per day</h3>
+    <table><tr><th>Device</th><th>How many</th><th>Handshakes per device per day</th><th>Fleet data / day</th><th>Energy / device / day</th></tr>${rows}</table>
+    <p class="note">Energy is CPU energy measured on the reference board ${cite('S45','S7')}; radio energy is not included. Where no measurement exists for a configuration, nothing is shown.</p>
+    <h3>Reconnect storm — every device reconnects at once</h3>
+    <table><tr><th>Terminating node</th><th>Handshakes</th><th>CPU time to absorb</th></tr>${storm}</table>
+    <p class="note">Server CPU per handshake is measured on x86 ${cite('S44')} or Cortex-A72 ${cite('S46')} (proxy for other CPUs), divided across the node's published core count. Each Cisco C8235-G2 supports up to 2,500 IPsec tunnels ${cite('S33')}; this topology uses ${tunnels} on Core Router-01.</p>
+    <h3>Migration deadline check (Mosca)</h3>
+    <div class="tog">Data shelf-life (years) ${badge('I')} <input class="inp" id="msh" type="number" min="0" value="${state.mosca.shelf}"> &nbsp; Migration time (years) ${badge('I')} <input class="inp" id="mmg" type="number" min="0" value="${state.mosca.migr}"></div>
+    ${mosca}
+    <p class="note">Policy deadlines: EU high-risk use cases (incl. critical infrastructure) migrated by end-2030 ${cite('S17')}; CNSA 2.0 requires ML-KEM-1024 / ML-DSA-87 ${cite('S16')}.</p>`;
+
+  document.querySelectorAll('[data-fleet]').forEach(inp=>inp.onchange = ev=>{
+    const id = ev.target.dataset.fleet, k = ev.target.dataset.k, f = {...fleetOf(id)}; f[k] = Math.max(0, parseFloat(ev.target.value)||0); state.fleet[id] = f; renderCity();
+  });
+  document.getElementById('resume').onchange = ev=>{ state.resume = ev.target.checked; refresh(); };
+  document.getElementById('cookie').onchange = ev=>{ state.cookie = ev.target.checked; refresh(); };
+  document.getElementById('msh').onchange = ev=>{ state.mosca.shelf = ev.target.value; renderCity(); };
+  document.getElementById('mmg').onchange = ev=>{ state.mosca.migr = ev.target.value; renderCity(); };
+}
+
+// ---------------- data inventory (every parameter, its class and source) ----------------
+function inventory(){
+  const inv = [];
+  const add = (group, name, value, cls, src, note='') => inv.push({group, name, value, cls, src, note});
+  Object.entries(KEX).forEach(([k,v])=>add('Algorithm sizes', k+' key share', `${v.c} B / ${v.s} B`, v.src==='S26'?'M':'S', v.src));
+  Object.entries(SIG).forEach(([k,v])=>add('Algorithm sizes', k, `pk ${v.pk} B · sig ${v.sig} B`, 'S', v.src));
+  add('TLS framing','ClientHello framing',TLS.chFrame+' B','M','S26'); add('TLS framing','ServerHello framing',TLS.shFrame+' B','M','S26');
+  add('TLS framing','Record / handshake / Finished overheads',`${TLS.rec} / ${TLS.hs} / ${TLS.fin} B`,'S','S54');
+  add('TLS framing','X.509 overhead per certificate',`${Math.round(CERT_OVH.c)} B (range ${Math.round(CERT_OVH.lo)}–${Math.round(CERT_OVH.hi)})`,'D','S6','back-calculated from 3 measured handshakes');
+  add('DTLS','Extra bytes per datagram',DTLS_EXTRA_PER_DGRAM+' B','D','S55');
+  add('IKEv2','IKE_SA_INIT / INTERMEDIATE / AUTH framing',`${IKE.saInitI}/${IKE.inter}/${IKE.auth} B`,'D','S56','minimal payload sets');
+  add('Transport','Initial RTO',RTO_MS+' ms','S','S54'); add('Transport','TCP initial window',INITCWND+' segments','S','S54');
+  add('Transport','MTU (IP / NB-IoT)',`${MTU.ip} / ${MTU.nbiot} B`,'S',null,'IEEE 802.3 / RFC 8200');
+  Object.entries(MEDIA).forEach(([k,m])=>{
+    if (m.kind==='fibre') add('Network', m.label+' RTT', `${(2*m.km*FIBRE_US_PER_KM/1000).toFixed(2)} ms (${m.km} km)`, 'D', 'S57', 'distance is a scenario input');
+    else if (m.kind==='nbiot') add('Network', m.label, `UL ${m.ul} / DL ${m.dl} kbps; delay ≤ ${m.p80/1000} s (80%)`, 'M', 'S49', 'rates from S50');
+    else if (m.kind==='lora') add('Network', m.label, `ToA(23 B) ${loraToA(23).toFixed(0)} ms; 1% duty cycle`, 'D', 'S51', 'S52');
+    else if (m.rtt!=null) add('Network', m.label+' RTT', `${m.rtt} ms${m.lo!=null?` (${m.lo}–${m.hi})`:''}`, m.cls, m.src, m.note||'');
+  });
+  Object.entries(PROFILES).forEach(([k,p])=>add('Device benchmarks', p.label, p.kind==='fixed'?`${p.classical} / ${p.pq.toFixed(3)} ms per handshake`: Object.entries(p.meas).map(([a,b])=>`${a}: ${b} ms`).join(', '), 'M', p.src.join(',')));
+  Object.values(PROFILES).filter(p=>p.energy).forEach(p=>add('Device energy', p.label, Object.entries(p.energy).map(([t,v])=>t+': '+Object.entries(v).map(([a,b])=>`${a} ${b.toFixed(2)} mJ`).join(', ')).join(' · '), 'M', p.src[0]==='S6'?'S45':'S7'));
+  add('Memory','TLS 1.3 heap baseline (wolfSSL, ECC)',TLS_STACK_HEAP+' B','M','S47');
+  add('Memory','Per-op crypto stack','pqm4 m4f / m4fstack','M','S4');
+  add('Threat','CRQC probability (expert survey)','10 y: 28–49% · 15 y: 51–70%','M','S53');
+  nodes.forEach(n=>add('Hardware', n.label, n.spec.model, n.spec.src==='I'?'I':'S', n.spec.src, 'vendor datasheet'));
+  return inv;
+}
+
+// ---------------- Research tab ----------------
+function download(name, text, type='text/plain'){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text],{type})); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+const csvCell = v => { const t = String(v==null?'':v); return /[",\n]/.test(t) ? '"'+t.replace(/"/g,'""')+'"' : t; };
+function resultRows(tag){
+  return EVALS.map(e=>({scenario:tag, mode:state.mode+1, strength:state.pqSet, loss_pct:state.extraLoss, resumption:state.resume, link:e.link.id,
+    from:N(e.link.from).label, to:N(e.link.to).label, protocol:e.link.proto, medium:e.m.label, suite:e.suiteText, status:ST[statusOf(e)].t,
+    bytes:Math.round(e.bytes.C+e.bytes.S), bytes_lo:e.bytesLo!=null?Math.round(e.bytesLo):'', bytes_hi:e.bytesHi!=null?Math.round(e.bytesHi):'',
+    packets:e.frames, setup_ms:e.total!=null?e.total.toFixed(2):'', setup_lo_ms:e.totalLo!=null?e.totalLo.toFixed(2):'', setup_hi_ms:e.totalHi!=null?e.totalHi.toFixed(2):'',
+    client_cpu_ms:e.cc?e.cc.ms.toFixed(2):'', client_cpu_class:e.cc?CLS[e.cc.cls]||'':'', client_energy_mJ:e.cc&&e.cc.energy!=null?e.cc.energy.toFixed(3):'',
+    client_ram_pct:e.cc&&e.cc.ramPct!=null?e.cc.ramPct.toFixed(1):'', out_of_memory:e.cc?e.cc.oom:'', flags:e.flags.map(f=>f.t).join(' | ')}));
+}
+const toCSV = rows => rows.length ? [Object.keys(rows[0]).join(','), ...rows.map(r=>Object.values(r).map(csvCell).join(','))].join('\n') : '';
+function runAll(){
+  const keep = {mode:state.mode, pqSet:state.pqSet, extraLoss:state.extraLoss};
+  const out = [];
+  [0,1,2,3].forEach(m=>['auto','cat1','cat3','cnsa'].forEach(p=>[0,1,3,5].forEach(l=>{
+    if (m===0 && p!=='auto') return;
+    state.mode=m; state.pqSet=p; state.extraLoss=l; recompute(); out.push(...resultRows(`m${m+1}_${p}_loss${l}`));
+  })));
+  Object.assign(state, keep); refresh();
+  download('pqc-twin-all-scenarios.csv', toCSV(out), 'text/csv');
+}
+function parseCSV(text){
+  const lines = text.trim().split(/\r?\n/); const head = lines.shift().split(',').map(h=>h.trim().toLowerCase());
+  return lines.map(l=>{ const c=l.split(','); const o={}; head.forEach((h,i)=>o[h]=(c[i]||'').trim()); return o; });
+}
+function renderResearch(){
+  const inv = inventory();
+  const counts = {}; inv.forEach(i=>counts[i.cls]=(counts[i.cls]||0)+1);
+  const valid = state.measured.map(r=>{
+    const keep = {mode:state.mode, pqSet:state.pqSet};
+    state.mode = Math.max(0,Math.min(3,(parseInt(r.mode)||1)-1)); state.pqSet = r.strength||'auto';
+    const e = evalLink(L(r.link)||links[0]); Object.assign(state, keep);
+    const mm = parseFloat(r.measured_ms), mb = parseFloat(r.measured_bytes);
+    const em = e.total!=null && !isNaN(mm) ? (e.total-mm)/mm*100 : null, eb = !isNaN(mb) ? ((e.bytes.C+e.bytes.S)-mb)/mb*100 : null;
+    return `<tr><td>${r.link}</td><td>${r.mode}/${r.strength||'auto'}</td><td>${isNaN(mm)?'—':mm+' ms'}<br>${e.total!=null?fmtMs(e.total):'—'}</td><td>${em==null?'—':(em>0?'+':'')+em.toFixed(1)+'%'}</td><td>${isNaN(mb)?'—':mb+' B'}<br>${Math.round(e.bytes.C+e.bytes.S)} B</td><td>${eb==null?'—':(eb>0?'+':'')+eb.toFixed(1)+'%'}</td></tr>`;
+  }).join('');
+  const cal = CERT_OVH.pts.map(p=>`<tr><td>${p.n}</td><td>${p.b.toLocaleString()} B</td><td>${Math.round(p.ovh)} B</td></tr>`).join('');
+  document.getElementById('pane').innerHTML = `
+    <h2>Research tools</h2>
+    <p>Every value in the twin is tagged: ${badge('M')} measured in a published study · ${badge('S')} fixed by a standard or datasheet · ${badge('D')} calculated from those by a stated formula · ${badge('P')} measured on similar but not identical hardware · ${badge('I')} scenario input for your city.</p>
+    <div class="btnrow">
+      <button class="btn" id="dlCur">⬇ Current results (CSV)</button>
+      <button class="btn" id="dlAll">⬇ Run all scenarios (CSV)</button>
+      <button class="btn" id="dlInv">⬇ Data inventory (CSV)</button>
+      <button class="btn" id="dlPar">⬇ Parameters (JSON)</button>
+    </div>
+    <p class="note">“Run all scenarios” sweeps 4 modes × 4 strengths × loss 0/1/3/5% (52 scenarios × 26 links) with central values and published ranges, ready for plots.</p>
+    <h3>Validate against your own measurements</h3>
+    <p class="note">Upload a CSV with columns <code>link,mode,strength,measured_ms,measured_bytes</code> (mode 1–4, strength auto/cat1/cat3/cnsa). The twin shows its prediction next to each measurement and the error.</p>
+    <div class="btnrow"><input type="file" id="upl" accept=".csv"><button class="btn" id="dlTpl">⬇ Template</button></div>
+    ${valid?`<table><tr><th>Link</th><th>Mode</th><th>Measured / twin time</th><th>Error</th><th>Measured / twin bytes</th><th>Error</th></tr>${valid}</table>`:''}
+    <h3>Calibration: X.509 overhead back-calculated from measurements ${cite('S6')}</h3>
+    <table><tr><th>Measured configuration</th><th>Measured handshake</th><th>Implied overhead / cert</th></tr>${cal}</table>
+    <p class="note">The twin uses the median (${Math.round(CERT_OVH.c)} B) and reports the min–max as a range on every handshake size and time.</p>
+    <h3>Data inventory (${inv.length} values: ${Object.entries(counts).map(([k,v])=>`${v} ${CLS[k]}`).join(', ')})</h3>
+    <table><tr><th>Item</th><th>Value</th><th>Class</th><th>Source</th></tr>${inv.map(i=>`<tr><td><span class="mut">${i.group}</span><br>${i.name}</td><td>${i.value}${i.note?`<br><span class="mut">${i.note}</span>`:''}</td><td>${badge(i.cls)}</td><td>${i.src?cite(...String(i.src).split(',')):''}</td></tr>`).join('')}</table>`;
+  document.getElementById('dlCur').onclick = ()=>download('pqc-twin-current.csv', toCSV(resultRows('current')), 'text/csv');
+  document.getElementById('dlAll').onclick = runAll;
+  document.getElementById('dlInv').onclick = ()=>download('pqc-twin-data-inventory.csv', toCSV(inv.map(i=>({group:i.group,item:i.name,value:i.value,class:CLS[i.cls],source:i.src||'',source_title:(String(i.src||'').split(',').map(x=>SRC[x]?SRC[x].t:'').join(' | ')),note:i.note}))), 'text/csv');
+  document.getElementById('dlPar').onclick = ()=>download('pqc-twin-parameters.json', JSON.stringify({sources:SRC,classes:CLS,KEX,SIG,TLS,IKE,DTLS_EXTRA_PER_DGRAM,RTO_MS,INITCWND,MTU,CERT_OVH,PROFILES,MEDIA,LORA,TLS_STACK_HEAP,PQM4,nodes:nodes.map(n=>({id:n.id,label:n.label,tier:n.tier,spec:n.spec,ramKB:n.ramKB,cores:n.cores,profile:n.prof})),links,fleet:state.fleet},null,2), 'application/json');
+  document.getElementById('dlTpl').onclick = ()=>download('measurements-template.csv','link,mode,strength,measured_ms,measured_bytes\nL-22,1,auto,,\nL-22,4,cat1,,\n','text/csv');
+  document.getElementById('upl').onchange = ev=>{ const f=ev.target.files[0]; if(!f) return; f.text().then(t=>{ state.measured = parseCSV(t).filter(r=>r.link); renderResearch(); }); };
+}
+
+// ---------------- learn & sources ----------------
+function renderLearn(){
+  document.getElementById('pane').innerHTML = `
+    <h2>How to use this twin</h2>
+    <ol class="steps"><li><b>Pick a stage</b> in the top bar (1 → 4). The map colours and the Overview update instantly.</li>
+    <li><b>Hover</b> any device or line for a summary; <b>click</b> it for hardware specs, why it passes or fails, and where every number comes from.</li>
+    <li><b>City scale</b>: enter your city's fleet sizes to see daily traffic, energy, reconnect storms and the Mosca deadline check.</li>
+    <li><b>Research</b>: export CSVs for your paper, upload your own measurements to validate, and see the full data inventory.</li></ol>
+    <h3>Colours</h3>
+    ${Object.keys(ST).map(k=>`<p style="margin:4px 0">${chip(k)} <span class="mut">${{safe:'post-quantum encryption and identity',part:'post-quantum encryption, classical identity certificates',risk:'classical crypto a quantum computer could break',fail:'device runs out of RAM during the handshake',na:'symmetric AES keys only (LoRaWAN)',off:'endpoint failed'}[k]}</span></p>`).join('')}
+    <h3>How the numbers are calculated</h3>
+    <p><b>Handshake bytes</b> = measured ClientHello/ServerHello framing ${cite('S26')} + key shares ${cite('S1')} + RFC 8446 message encodings ${cite('S54')} + certificates (public key + signature ${cite('S2')} + X.509 overhead back-calculated from measured handshakes ${cite('S6')}). IKEv2 uses RFC 7296 payloads ${cite('S56')}; DTLS adds RFC 9147 headers ${cite('S55')}.</p>
+    <p style="margin-top:8px"><b>Device CPU time</b> = full handshakes measured on real boards ${cite('S6','S7','S46')}; for combinations nobody measured, the nearest measured handshake plus measured per-operation time differences ${cite('S4','S46')}. Devices whose CPU differs from the measured board are labelled <b>Proxy</b>.</p>
+    <p style="margin-top:8px"><b>Set-up time</b> = round trips × link RTT + bytes ÷ link rate + client CPU + server CPU + expected loss delay (1 s RTO ${cite('S54')}); +1 round trip when the server reply exceeds TCP's 10-segment initial window. Fibre RTT comes from distance × 4.9 µs/km ${cite('S57')}; 5G from measured one-way latency ${cite('S48')}; NB-IoT from field measurements ${cite('S49')}; LoRa from Semtech's time-on-air formula ${cite('S51')}.</p>
+    <p style="margin-top:8px"><b>Memory</b> = measured wolfSSL TLS 1.3 heap ${cite('S47')} + pqm4 crypto stack ${cite('S4')} + buffered server flight. <b>Energy</b> = measured per handshake ${cite('S45','S7')}; never estimated.</p>
+    <h3>Glossary</h3>
+    <dl class="gl">
+      <dt>Harvest now, decrypt later (HNDL)</dt><dd>Recording encrypted traffic today to decrypt once a quantum computer exists. Fixed by post-quantum key exchange.</dd>
+      <dt>ML-KEM (FIPS 203)</dt><dd>NIST's post-quantum key exchange (formerly Kyber); sizes 512 / 768 / 1024.</dd>
+      <dt>ML-DSA (FIPS 204)</dt><dd>NIST's post-quantum signature (formerly Dilithium); sizes 44 / 65 / 87.</dd>
+      <dt>Hybrid</dt><dd>Classical and post-quantum together — safe if either holds.</dd>
+      <dt>Session resumption</dt><dd>Re-connecting with a saved key so certificates are not sent again.</dd>
+      <dt>Reconnect storm</dt><dd>Many devices reconnecting at once after an outage.</dd>
+      <dt>Mosca's inequality</dt><dd>If data shelf-life + migration time exceeds the time until a quantum computer exists, data is at risk.</dd>
+      <dt>CNSA 2.0</dt><dd>NSA rules for national-security systems: only ML-KEM-1024 and ML-DSA-87.</dd>
+      <dt>MTU / fragmentation</dt><dd>Maximum packet size. Large PQC messages get split into many packets.</dd>
+    </dl>
+    <h3>Sources</h3>
+    <ol class="srcs">${Object.entries(SRC).map(([k,v])=>`<li id="src-${k}"><b>[${k}]</b> ${v.u?`<a href="${v.u}" target="_blank" rel="noopener">${v.t}</a>`:v.t}</li>`).join('')}</ol>`;
+}
+
+// ---------------- wiring ----------------
+function renderPane(){
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===state.tab));
+  const pane=document.getElementById('pane');
+  if (state.tab!==renderPane.last && state.tab!=='links') pane.scrollTop=0;  // only jump to top when the tab changes
+  renderPane.last = state.tab; const keep = pane.scrollTop;
+  ({overview:renderOverview, details:renderDetails, links:renderLinks, devices:renderDevices, city:renderCity, research:renderResearch, live:renderLive, learn:renderLearn})[state.tab]();
+  pane.scrollTop = keep;
+}
+function refresh(){
+  recompute(); renderModes(); renderMap(); renderPane();
+  const bf = document.getElementById('btnFail');
+  bf.classList.toggle('danger', isNodeDown('RTR-1'));
+  bf.textContent = isNodeDown('RTR-1') ? '↺ Restore Core Router-01' : '⚡ Fail Core Router-01';
+}
+function toggleFail(id){ if (state.failed.has(id)) state.failed.delete(id); else state.failed.add(id); refresh(); burst(); }
+
+document.getElementById('modes').addEventListener('click', ev=>{ const b=ev.target.closest('.mode'); if(!b) return; state.mode=+b.dataset.l; refresh(); burst(); });
+document.getElementById('tabs').addEventListener('click', ev=>{ const b=ev.target.closest('button'); if(!b) return; state.tab=b.dataset.tab; renderPane(); });
+document.getElementById('pqSet').onchange = e=>{ state.pqSet=e.target.value; refresh(); burst(); };
+document.getElementById('loss').oninput = e=>{ state.extraLoss=+e.target.value; document.getElementById('lossV').textContent=e.target.value+'%'; refresh(); };
+document.getElementById('btnBurst').onclick = burst;
+document.getElementById('btnFail').onclick = ()=>toggleFail('RTR-1');
+document.getElementById('btnReset').onclick = ()=>{ Object.assign(state,{mode:0,pqSet:'auto',extraLoss:0,caps:{},selNode:null,selLink:null,tab:'overview',resume:false,cookie:true}); state.failed.clear();
+  document.getElementById('pqSet').value='auto'; document.getElementById('loss').value=0; document.getElementById('lossV').textContent='0%'; refresh(); };
+document.getElementById('pane').addEventListener('click', ev=>{
+  const s = ev.target.closest('.src'); if (s) { state.tab='learn'; renderPane(); const t=document.getElementById('src-'+s.dataset.src); if(t) t.scrollIntoView({block:'center'}); return; }
+  const a = ev.target.closest('[data-act]');
+  if (a) { const act=a.dataset.act;
+    if (act==='try-cnsa'){ state.mode=3; state.pqSet='cnsa'; document.getElementById('pqSet').value='cnsa'; }
+    if (act==='try-loss'){ state.extraLoss=5; document.getElementById('loss').value=5; document.getElementById('lossV').textContent='5%'; }
+    if (act==='try-fail'){ state.failed.add('RTR-1'); }
+    if (act==='try-pin'){ state.caps['IOT-04']=0; if(state.mode===0) state.mode=1; }
+    refresh(); burst(); return; }
+  const r = ev.target.closest('[data-link],[data-node]');
+  if (r && !ev.target.closest('select,button')) { if (r.dataset.link) select('link', r.dataset.link); else select('node', r.dataset.node); }
+});
+
+
+
+// =====================================================================================
+// 9. LIVE TESTBED — two-way link between this model and the real Docker testbed
+//    model -> real : every change here is sent to the bridge (POST /command); the
+//                    containers reconfigure OpenSSL 3.5 groups/certs, tc-netem and outages.
+//    real -> model : the bridge streams heartbeats and measured handshakes (SSE /events);
+//                    a container that stops is marked failed here, measurements are compared
+//                    with the model and can be logged to the validation table.
+// =====================================================================================
+const LIVE = {url:'http://localhost:8765', on:false, es:null, conn:'off', err:'', nodes:{}, results:{}, topo:[],
+  bridgeSsl:'', sent:{}, seq:0, liveFail:new Set(), follow:true, log:[], timer:null};
+
+const GROUP_OF = {'X25519':'X25519','ECDHE-P256':'P-256','ECDHE-P384':'P-384','X25519MLKEM768':'X25519MLKEM768',
+  'SecP256r1MLKEM768':'SecP256r1MLKEM768','SecP384r1MLKEM1024':'SecP384r1MLKEM1024',
+  'ML-KEM-512':'MLKEM512','ML-KEM-768':'MLKEM768','ML-KEM-1024':'MLKEM1024'};
+const ALG_OF = {'ECDSA-P256':'EC:P-256','ECDSA-P384':'EC:P-384','RSA-2048':'RSA:2048',
+  'ML-DSA-44':'ML-DSA-44','ML-DSA-65':'ML-DSA-65','ML-DSA-87':'ML-DSA-87'};
+
+// IKEv2 (strongSwan 6.2) keywords
+const IKE_KE = {'ECDHE-P256':'ecp256','ECDHE-P384':'ecp384','X25519':'x25519','ML-KEM-512':'mlkem512','ML-KEM-768':'mlkem768','ML-KEM-1024':'mlkem1024'};
+const IKE_CERT = {'ECDSA-P256':'ecdsa:p256','ECDSA-P384':'ecdsa:p384','RSA-2048':'rsa:2048','ML-DSA-44':'mldsa44','ML-DSA-65':'mldsa65','ML-DSA-87':'mldsa87',
+  'MLDSA44-ECDSA-P256-SHA256':'mldsa44+ecdsa256','MLDSA44-RSA2048-PSS-SHA256':'mldsa44+rsa2048pss','MLDSA65-ECDSA-P256-SHA512':'mldsa65+ecdsa256',
+  'MLDSA65-ECDSA-P384-SHA512':'mldsa65+ecdsa384','MLDSA65-RSA3072-PSS-SHA512':'mldsa65+rsa3072pss','MLDSA87-ECDSA-P384-SHA512':'mldsa87+ecdsa384',
+  'MLDSA87-ECDSA-P521-SHA512':'mldsa87+ecdsa521','MLDSA87-RSA3072-PSS-SHA512':'mldsa87+rsa3072pss'};
+function ikeConfig(link, e){
+  const s = e.s, m = e.m, ke = IKE_KE[s.kexName], extra = s.ikeExtra ? IKE_KE[s.ikeExtra] : null;
+  const certName = s.sigName.replace(' (composite)',''), cert = IKE_CERT[certName];
+  let supported = !!(ke && cert && (!s.ikeExtra || extra)), why = supported ? '' : `${s.kexName} / ${certName} has no strongSwan equivalent`;
+  const rtt = (m.kind==='fibre'||m.kind==='eth') ? mediaRtt(m,'c') : (m.rtt||0);
+  const netem = {delay:+rtt.toFixed(3), loss:state.extraLoss};
+  if (m.kbps && m.kbps < 1e6) netem.rate_kbit = m.kbps;
+  return {proto:'ike', group:`aes256gcm16-prfsha384-${ke}${extra?'-ke1_'+extra:''}`, sig:cert||certName, chain:1, mutual:true, mode:state.mode+1,
+          strength:state.pqSet, supported, why, netem, medium:m.label, wifi:false};
+}
+function liveConfig(link){
+  const e = EVALS.find(x=>x.link.id===link.id) || evalLink(link), s = e.s, m = e.m;
+  if (link.proto==='ike') return ikeConfig(link, e);
+  const group = GROUP_OF[s.kexName], alg = ALG_OF[s.sigName];
+  let supported = true, why = '';
+  if (!group) { supported = false; why = `${s.kexName} is not a TLS 1.3 group in OpenSSL 3.5`; }
+  else if (!alg) { supported = false; why = /composite/.test(s.sigName)
+      ? 'OpenSSL 3.5 (used by the testbed) cannot make composite ML-DSA certificates (RFC 10073) for TLS, so stage ③ TLS links run in the model only'
+      : `${s.sigName} certificates are not supported for TLS in OpenSSL 3.5`; }
+  const rtt = (m.kind==='fibre'||m.kind==='eth') ? mediaRtt(m,'c') : 0;
+  const netem = {delay:+rtt.toFixed(3), loss:state.extraLoss};
+  if (m.kbps && m.kbps < 1e6) netem.rate_kbit = m.kbps;  // shape only links slower than 1 Gbit/s
+  return {group:group||s.kexName, sig:alg||s.sigName, chain:link.chain, mutual:!!link.mutual, mode:state.mode+1,
+          strength:state.pqSet, supported, why, netem, medium:m.label, wifi:m.kind==='wifi'};
+}
+
+function liveSend(){
+  if (!LIVE.on || LIVE.conn!=='on') return;
+  clearTimeout(LIVE.timer);
+  LIVE.timer = setTimeout(()=>{
+    const cfg = {};
+    LIVE.topo.forEach(t=>{ const l=L(t.id); if (l) cfg[t.id] = liveConfig(l); });
+    const failed = [...state.failed].filter(id=>!LIVE.liveFail.has(id));
+    LIVE.sent = cfg;
+    fetch(LIVE.url+'/command', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({links:cfg, failed})})
+      .then(r=>r.json()).then(j=>{ LIVE.seq=j.seq; if(state.tab==='live') renderLive(); })
+      .catch(err=>{ LIVE.err='Could not send to bridge: '+err.message; renderLiveBadge(); });
+  }, 250);
+}
+
+function liveConnect(){
+  liveDisconnect(true);
+  LIVE.on = true; LIVE.conn = 'connecting'; LIVE.err = ''; renderLiveBadge();
+  fetch(LIVE.url+'/status').then(r=>r.json()).then(st=>{
+    LIVE.topo = st.topology||[]; LIVE.bridgeSsl = st.bridge_openssl||''; liveStatus(st);
+    LIVE.conn = 'on';
+    const es = new EventSource(LIVE.url+'/events'); LIVE.es = es;
+    es.addEventListener('status', ev=>liveStatus(JSON.parse(ev.data)));
+    es.addEventListener('result', ev=>liveResult(JSON.parse(ev.data)));
+    es.onerror = ()=>{ LIVE.conn='lost'; LIVE.err='Lost the connection to the bridge — is Docker still running?'; renderLiveBadge(); if(state.tab==='live') renderLive(); };
+    es.onopen = ()=>{ if (LIVE.conn==='lost'){ LIVE.conn='on'; LIVE.err=''; liveSend(); renderLiveBadge(); } };
+    liveSend(); renderLiveBadge(); if(state.tab==='live') renderLive();
+  }).catch(()=>{ LIVE.on=false; LIVE.conn='off';
+    LIVE.err = `No bridge at ${LIVE.url}. Start the testbed first: open a terminal in the testbed folder and run  docker compose up --build`;
+    renderLiveBadge(); if(state.tab==='live') renderLive(); });
+}
+function liveDisconnect(quiet){
+  if (LIVE.es) LIVE.es.close(); LIVE.es = null; LIVE.on = false; LIVE.conn = 'off';
+  LIVE.liveFail.forEach(id=>state.failed.delete(id)); LIVE.liveFail.clear();
+  if (!quiet){ refresh(); }
+}
+
+function liveStatus(st){
+  LIVE.nodes = st.nodes||{}; LIVE.results = st.results||LIVE.results; if (st.topology) LIVE.topo = st.topology;
+  // real -> model: a container that stopped answering becomes a failure in the twin
+  let changed = false;
+  const known = new Set(LIVE.topo.flatMap(t=>[t.server,t.client]));
+  known.forEach(id=>{
+    const n = LIVE.nodes[id], off = !n || !n.online;
+    if (!LIVE.follow) return;
+    if (off && !state.failed.has(id) && n) { state.failed.add(id); LIVE.liveFail.add(id); changed = true; }
+    if (!off && LIVE.liveFail.has(id)) { state.failed.delete(id); LIVE.liveFail.delete(id); changed = true; }
+  });
+  if (changed) refresh(); else { renderLiveBadge(); renderLiveSoon(); }
+}
+
+function matchesSent(r){
+  const c = LIVE.sent[r.link];
+  return c && c.supported && r.group===c.group && r.sig===c.sig && (c.proto==='ike' || (r.chain===c.chain && !!r.mutual===c.mutual));
+}
+function modelFor(linkId){
+  const e = evalLink(L(linkId));
+  const net = e.net ? e.net.rtts*e.net.rtt + e.net.ser + e.net.lossPen : null;
+  return {bytes:e.bytes.C+e.bytes.S, lo:e.bytesLo, hi:e.bytesHi, net, total:e.total};
+}
+function liveResult(r){
+  LIVE.results[r.link] = r;
+  if (r.ok && matchesSent(r)) {
+    const m = modelFor(r.link);
+    LIVE.log.push({time:new Date((r.ts||Date.now()/1000)*1000).toISOString(), link:r.link, protocol:r.proto==='ike'?'IKEv2':'TLS 1.3', mode:r.mode, strength:r.strength,
+      group:r.group, cert_alg:r.sig, chain:r.chain, mutual:r.mutual, netem_delay_ms:(r.netem||{}).delay||0, netem_loss_pct:(r.netem||{}).loss||0,
+      netem_applied:r.netem_ok, real_bytes:r.bytes, real_bytes_client:r.bytes_c, real_bytes_server:r.bytes_s, real_ms:r.ms, real_tcp_ms:r.tcp_ms,
+      model_bytes:Math.round(m.bytes), model_bytes_lo:Math.round(m.lo), model_bytes_hi:Math.round(m.hi),
+      model_network_ms:m.net!=null?+m.net.toFixed(3):'', packets:r.packets||'', ike_fragments:r.fragments||'', child_sa:r.child==null?'':r.child, vpn_cert_trust:r.trust||'',
+      ike_exchanges:r.exchanges?Object.entries(r.exchanges).map(([k,v])=>`${k}:${v[0]}/${v[1]}`).join(' '):'',
+      implementation:r.openssl, host_cpu:r.cpu||''});
+    if (LIVE.log.length > 5000) LIVE.log.shift();
+  }
+  renderLiveSoon();
+}
+
+// ---------- map + header ----------
+function liveDot(id, x, y, r){
+  if (!LIVE.on) return '';
+  const n = LIVE.nodes[id]; if (!LIVE.topo.some(t=>t.server===id||t.client===id)) return '';
+  const c = n && n.online ? (n.state==='running' ? '#22c55e' : '#f59e0b') : '#f43f5e';
+  return `<g pointer-events="none"><rect x="${x-r*.95-24}" y="${y+r*.55}" width="38" height="18" rx="9" fill="#0b1222" stroke="${c}" stroke-width="2"/>
+    <text x="${x-r*.95-5}" y="${y+r*.55+13}" text-anchor="middle" font-size="11" font-weight="800" fill="${c}">LIVE</text></g>`;
+}
+function renderLiveBadge(){
+  const b = document.getElementById('btnLive'); if (!b) return;
+  const on = Object.values(LIVE.nodes).filter(n=>n.online).length, tot = new Set(LIVE.topo.flatMap(t=>[t.server,t.client])).size;
+  b.className = 'btn live-'+LIVE.conn;
+  b.textContent = LIVE.conn==='on' ? `● Live: ${on}/${tot} devices` : LIVE.conn==='connecting' ? '… Connecting' : LIVE.conn==='lost' ? '● Live: connection lost' : '○ Connect real testbed';
+}
+
+// ---------- tab ----------
+// live data arrives many times a second: redraw at most every 1.5 s and keep the scroll position
+function renderLiveSoon(){
+  if (LIVE.rt) return;
+  LIVE.rt = setTimeout(()=>{ LIVE.rt = null; if (state.tab==='live') renderLive(); }, 1500);
+}
+function renderLive(){
+  const pane = document.getElementById('pane'), keepTop = pane.scrollTop;
+  if (LIVE.rt) { clearTimeout(LIVE.rt); LIVE.rt = null; }
+  const st = {off:'Not connected', connecting:'Connecting…', on:'Connected', lost:'Connection lost'}[LIVE.conn];
+  const tnodes = [...new Set(LIVE.topo.flatMap(t=>[t.server,t.client]))];
+  const nodeRows = tnodes.map(id=>{ const n = LIVE.nodes[id]||{}, mn = N(id);
+    const s = !n.node ? '<span class="mut">never seen</span>' : !n.online ? `<b style="color:var(--fail)">offline</b> (${n.age_s}s)` : n.state==='running' ? '<b style="color:var(--safe)">running</b>' : `<b style="color:#f59e0b">${n.state}</b>`;
+    return `<tr data-node="${id}"><td><b>${mn?mn.label:id}</b><br><span class="mut">${id}</span></td><td>${s}</td><td>${n.openssl||'—'}${n.strongswan?`<br>${n.strongswan}`:''}<br><span class="mut">${n.cpu||''}</span></td><td>${n.netem?(n.netem.ok?'shaping ✓':`<span style="color:#f59e0b">${n.netem.error||'off'}</span>`):'—'}</td></tr>`; }).join('');
+  const linkRows = LIVE.topo.map(t=>{
+    const l = L(t.id); if (!l) return '';
+    const c = LIVE.sent[t.id] || liveConfig(l), r = LIVE.results[t.id], m = modelFor(t.id);
+    let real = '<span class="mut">waiting…</span>', diff = '', tm = '';
+    if (!c.supported) real = `<span style="color:#f59e0b">Not run on real side</span><br><span class="mut">${c.why}</span>`;
+    else if (r && !matchesSent(r)) real = '<span class="mut">reconfiguring…</span>';
+    else if (r && !r.ok) real = `<b style="color:var(--fail)">Handshake failed</b><br><span class="mut">${(r.error||'').slice(0,160)}</span>`;
+    else if (r) {
+      const d = (m.bytes - r.bytes)/r.bytes*100, inRange = r.bytes>=m.lo && r.bytes<=m.hi;
+      real = `Real <b>${r.bytes.toLocaleString()} B</b>`;
+      diff = `<span style="color:${inRange?'var(--safe)':'#f59e0b'}">model ${d>0?'+':''}${d.toFixed(1)}% · ${inRange?'inside':'outside'} its range</span>`;
+      tm = `<b>${r.ms.toFixed(1)} ms</b><br><span class="mut">network part in model: ${m.net!=null?fmtMs(m.net):'—'}</span>`;
+      if (r.exchanges) diff += `<br><span class="mut">${Object.entries(r.exchanges).map(([k,v])=>`${k.replace('IKE_','')} ${v[0].toLocaleString()}→ / ←${v[1].toLocaleString()}`).join('<br>')}${r.fragments?`<br>${r.fragments} IKE fragments`:''}${r.child===false?'<br>(no IPsec tunnel installed — kernel)':''}${r.trust==='pinned'?'<br><span style="color:#f59e0b">self-signed composite certs, pinned on both sides (strongSwan pki 6.2.0 could not sign with a composite CA key) — no CERTREQ, so a few dozen bytes smaller than a CA-issued chain</span>':''}</span>`;
+    }
+    return `<tr data-link="${t.id}"><td><b>${t.id}</b> <span class="mut">${t.proto==='ike'?'VPN · IKEv2':'TLS 1.3'}</span><br><span class="mut">${t.proto==='ike'?`${N(t.client).label} → ${N(t.server).label}`:`${N(t.server).label} → ${N(t.client).label}`}</span></td>
+      <td>${c.group}<br>${c.sig}${c.proto==='ike'?' · leaf cert':` · chain ${c.chain}${c.mutual?' · mutual':''}`}<br><span class="mut">${c.wifi?'Wi-Fi: no delay added (inside measured times)':`netem ${c.netem.delay} ms`}${c.netem.loss?` · ${c.netem.loss}% loss`:''}${c.netem.rate_kbit?` · ${c.netem.rate_kbit/1000} Mbit/s`:''}</span></td>
+      <td>Model ${Math.round(m.bytes).toLocaleString()} B<br><span class="mut">range ${Math.round(m.lo).toLocaleString()}–${Math.round(m.hi).toLocaleString()} B</span><br>${real}<br>${diff}</td><td>${tm}</td></tr>`;
+  }).join('');
+  pane.innerHTML = `
+    <h2>Live testbed (two-way twin)</h2>
+    <p>This connects the model to <b>real containers on your PC</b> that run actual TLS 1.3 handshakes (OpenSSL 3.5) and router VPN handshakes (IKEv2, strongSwan 6.2) with FIPS 203 ML-KEM and FIPS 204 ML-DSA. Changes here reconfigure them; what happens there comes back here.</p>
+    <div class="btnrow"><input class="inp" id="liveUrl" value="${LIVE.url}" style="width:220px">
+      ${LIVE.on?'<button class="btn danger" id="liveOff">Disconnect</button>':'<button class="btn" id="liveOn">Connect</button>'}
+      <span><b>${st}</b>${LIVE.bridgeSsl?` · bridge ${LIVE.bridgeSsl}`:''}${LIVE.seq?` · config #${LIVE.seq}`:''}</span></div>
+    ${LIVE.err?`<div class="alert">${LIVE.err}</div>`:''}
+    <ul class="note"><li><b>Model → real:</b> the stage, strength, packet loss and any device you fail are pushed to the containers within a second.</li>
+      <li><b>Real → model:</b> stop a container (<code>docker compose stop iot-06</code>) and it turns red on the map; start it again and it recovers.</li></ul>
+    <label class="tog"><input type="checkbox" id="liveFollow" ${LIVE.follow?'checked':''}> Let real outages update the map</label>
+    ${LIVE.topo.length?`
+    <h3>Connections: model vs real</h3>
+    <table><tr><th>Link</th><th>Sent to real side</th><th>Handshake size</th><th>Real time</th></tr>${linkRows}</table>
+    <p class="note"><b>VPN links:</b> sizes are counted from strongSwan's own packet log (UDP payload, every fragment), time = from “initiating” to “IKE_SA established” in charon's log. Each peer sends its leaf certificate only, as the model assumes.</p>
+    <p class="note"><b>Comparing fairly:</b> byte counts are protocol facts and should match the model (the model's range covers different certificate contents). Real <b>time</b> is your PC's CPU plus the emulated network delay. It is <i>not</i> the field device's time: an ESP32 or Cortex-M4 is far slower, and the model uses published measurements for those.</p>
+    <div class="btnrow"><button class="btn" id="liveRec">➕ Add current results to validation table</button><button class="btn" id="liveLog">⬇ Live log (${LIVE.log.length} handshakes, CSV)</button></div>
+    <h3>Testbed devices</h3>
+    <table><tr><th>Device</th><th>State</th><th>Software · host CPU</th><th>Network shaping</th></tr>${nodeRows}</table>`:''}
+    <h3>How to start it (Windows)</h3>
+    <ol class="steps"><li>Install <b>Docker Desktop</b> and start it.</li><li>Open a terminal in the <code>testbed</code> folder and run <code>docker compose up --build</code> (the first build takes a few minutes).</li><li>Click <b>Connect</b> above.</li></ol>`;
+  const g = id=>document.getElementById(id);
+  if (g('liveOn')) g('liveOn').onclick = ()=>{ LIVE.url = g('liveUrl').value.replace(/\/$/,''); liveConnect(); };
+  if (g('liveOff')) g('liveOff').onclick = ()=>{ liveDisconnect(); renderLiveBadge(); };
+  if (g('liveFollow')) g('liveFollow').onchange = e=>{ LIVE.follow = e.target.checked; if(!LIVE.follow){ LIVE.liveFail.forEach(id=>state.failed.delete(id)); LIVE.liveFail.clear(); refresh(); } };
+  if (g('liveRec')) g('liveRec').onclick = ()=>{
+    Object.values(LIVE.results).filter(r=>r.ok && matchesSent(r)).forEach(r=>state.measured.push({link:r.link, mode:String(r.mode), strength:r.strength, measured_ms:String(r.ms), measured_bytes:String(r.bytes)}));
+    state.tab='research'; renderPane(); };
+  if (g('liveLog')) g('liveLog').onclick = ()=>download('pqc-twin-live-log.csv', toCSV(LIVE.log), 'text/csv');
+  pane.scrollTop = keepTop;
+}
+
+// ---------- hooks ----------
+const _refreshModel = refresh;
+refresh = function(){ _refreshModel(); renderLiveBadge(); liveSend(); };
+document.getElementById('btnLive').onclick = ()=>{ state.tab='live'; renderPane(); if (!LIVE.on) liveConnect(); };
+renderLiveBadge();
+
+refresh(); burst(); animate();
+</script>
+</body>
+</html>

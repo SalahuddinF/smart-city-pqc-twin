@@ -1,0 +1,131 @@
+{
+ "comment": "Twin links mirrored by the Docker testbed. server/client = twin node IDs (IKE: responder/initiator); each node is one container.",
+ "links": [
+  {
+   "id": "L-01",
+   "server": "CLD-2",
+   "client": "CLD-1",
+   "port": 4401,
+   "proto": "tls"
+  },
+  {
+   "id": "L-14",
+   "server": "EDG-4",
+   "client": "ACC-1",
+   "port": 4414,
+   "proto": "tls"
+  },
+  {
+   "id": "L-17",
+   "server": "EDG-1",
+   "client": "IOT-01",
+   "port": 4417,
+   "proto": "tls"
+  },
+  {
+   "id": "L-20",
+   "server": "EDG-2",
+   "client": "IOT-04",
+   "port": 4420,
+   "proto": "tls"
+  },
+  {
+   "id": "L-21",
+   "server": "EDG-3",
+   "client": "IOT-05",
+   "port": 4421,
+   "proto": "tls"
+  },
+  {
+   "id": "L-22",
+   "server": "EDG-3",
+   "client": "IOT-06",
+   "port": 4422,
+   "proto": "tls"
+  },
+  {
+   "id": "L-23",
+   "server": "EDG-4",
+   "client": "IOT-07",
+   "port": 4423,
+   "proto": "tls"
+  },
+  {
+   "id": "L-03",
+   "server": "CLD-1",
+   "client": "RTR-1",
+   "proto": "ike",
+   "port": 500
+  },
+  {
+   "id": "L-04",
+   "server": "CLD-1",
+   "client": "RTR-2",
+   "proto": "ike",
+   "port": 500
+  },
+  {
+   "id": "L-05",
+   "server": "CLD-2",
+   "client": "RTR-1",
+   "proto": "ike",
+   "port": 500
+  },
+  {
+   "id": "L-06",
+   "server": "CLD-2",
+   "client": "RTR-2",
+   "proto": "ike",
+   "port": 500
+  },
+  {
+   "id": "L-07",
+   "server": "RTR-1",
+   "client": "EDG-1",
+   "proto": "ike",
+   "port": 500
+  },
+  {
+   "id": "L-08",
+   "server": "RTR-1",
+   "client": "EDG-2",
+   "proto": "ike",
+   "port": 500
+  },
+  {
+   "id": "L-09",
+   "server": "RTR-1",
+   "client": "EDG-3",
+   "proto": "ike",
+   "port": 500
+  },
+  {
+   "id": "L-10",
+   "server": "RTR-2",
+   "client": "EDG-3",
+   "proto": "ike",
+   "port": 500
+  },
+  {
+   "id": "L-11",
+   "server": "RTR-2",
+   "client": "EDG-4",
+   "proto": "ike",
+   "port": 500
+  },
+  {
+   "id": "L-12",
+   "server": "RTR-2",
+   "client": "EDG-5",
+   "proto": "ike",
+   "port": 500
+  },
+  {
+   "id": "L-13",
+   "server": "ACC-3",
+   "client": "EDG-2",
+   "proto": "ike",
+   "port": 500
+  }
+ ]
+}
